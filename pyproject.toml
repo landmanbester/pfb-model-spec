@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "hip-cargo>=0.4.0",
+    "hip-cargo>=0.5.0rc2",
 ]
 
 # Lightweight install (default):  pip install pfb-model-spec
@@ -26,28 +26,25 @@ dependencies = [
 #     and for running commands via container fallback. Generated CLI wrappers
 #     lazy-import core/, so when heavy deps are missing the wrapper drops into
 #     run_in_container() automatically.
-# Full install:                    pip install pfb-model-spec[full]
+#     This is the only install supported on Python 3.10.
+# Full install:                    pip install pfb-model-spec[full]  (Python 3.11+)
 #     Adds the heavy runtime deps that core/ implementations need to execute
 #     natively. Add new deps to the "full" extra below as you grow core/.
+#     Mark EVERY one with python_version >= '3.11', joined with `and` to any
+#     other marker, e.g. "numpy>=2.3; python_version >= '3.11'". On 3.10,
+#     [full] then installs nothing and every command uses the container,
+#     instead of a partial stack failing part-way. tests/test_extras.py checks.
 [project.optional-dependencies]
 full = [
-    "astropy",
-    "ducc0",
-    "hip-cargo[gcs,s3]>=0.4.0",
-    "numpy",
-    "scipy",
-    "sympy",
-    "xarray",
-    "zarr",
+    "astropy; python_version >= '3.11'",
+    "ducc0; python_version >= '3.11'",
+    "hip-cargo[gcs,s3]>=0.5.0rc2; python_version >= '3.11'",
+    "numpy; python_version >= '3.11'",
+    "scipy; python_version >= '3.11'",
+    "sympy; python_version >= '3.11'",
+    "xarray; python_version >= '3.11'",
+    "zarr; python_version >= '3.11'",
 ]
-
-# TRANSITION (landmanbester/pfb-model-spec#48): track hip-cargo main until 0.5.0 is
-# on PyPI, then raise both floors above to >=0.5.0 and delete this table (and the
-# `git` install in the Dockerfile). uv.lock pins the commit; refresh it with
-# `uv lock --upgrade-package hip-cargo`. Do not release pfb-model-spec meanwhile:
-# the generated CLIs import path types that hip-cargo 0.4.0 does not provide.
-[tool.uv.sources]
-hip-cargo = { git = "https://github.com/landmanbester/hip-cargo", branch = "main" }
 
 [project.urls]
 Homepage = "https://github.com/landmanbester/pfb-model-spec"

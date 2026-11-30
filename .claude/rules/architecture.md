@@ -34,11 +34,13 @@ scientific stack and break the lightweight install. This invariant is guarded by
 
 | Mode | Command | Pulls | Use when |
 |---|---|---|---|
-| Lightweight | `pip install pfb-model-spec` | `hip-cargo` + `typer` | cab consumers (Stimela), dispatching into containers |
-| Full | `pip install pfb-model-spec[full]` | + everything in `[project.optional-dependencies].full` | local dev, native execution |
+| Lightweight | `pip install pfb-model-spec` | `hip-cargo` + `typer` | cab consumers (Stimela), dispatching into containers; the only install on Python 3.10 |
+| Full | `pip install pfb-model-spec[full]` | + everything in `[project.optional-dependencies].full` (Python 3.11+) | local dev, native execution |
 
 When you add a heavy dep: add it to the **`full`** extra (not top-level `dependencies`), and import
-it **only from `core/`** or `utils/` — never from `cli/` at module scope.
+it **only from `core/`** or `utils/` — never from `cli/` at module scope. Mark it
+`; python_version >= '3.11'` (joined with `and` to any other marker), so that `[full]` on 3.10
+installs nothing rather than part of the stack; `tests/test_extras.py` fails on an unmarked line.
 
 ## 4. Container fallback & backends
 
@@ -48,10 +50,10 @@ Every generated `cli/*.py` wrapper has this shape (emitted by `hip-cargo generat
 def my_command(...):
     params = dict(...)
     if backend in ("native", "auto"):
-        try:  # guards only the imports and the remote pre-flight
-            from hip_cargo.utils.runner import preflight_remote_must_exist
+        try:  # guards only the pre-flight and the imports
+            from hip_cargo.utils.runner import preflight
+            preflight(my_command, params)  # extras this run needs, remote URIs
             from pfb_model_spec.core.my_command import my_command as my_command_core
-            preflight_remote_must_exist(my_command, params)
         except ImportError as exc:
             # a failed import from this package is a bug, not a missing install
             if backend == "native" or (exc.name or "").split(".")[0] == "pfb_model_spec":
@@ -65,15 +67,22 @@ def my_command(...):
     run_in_container(my_command, params, image=get_container_image("pfb-model-spec"), backend=backend, ...)
 ```
 
-Only the imports and the pre-flight sit inside the `try`. An `ImportError` whose module lies in
-`pfb_model_spec` itself (a renamed symbol, a deleted module) is re-raised as a bug; any other one is
-printed to stderr before an `auto` fallback, so an unexpected container run can be diagnosed.
-Consequences:
+Only the pre-flight and the imports sit inside the `try`. The pre-flight reads package metadata and
+imports nothing heavy. It raises `ImportError` when a requirement of the `full` extra is missing,
+or when none of them applies here (Python 3.10, where every line is marked 3.11+); an installed
+version that `pyproject.toml` excludes only warns. It then checks remote `must_exist` URIs. An
+`ImportError` whose module lies in `pfb_model_spec` itself (a renamed symbol, a deleted module) is
+re-raised as a bug; any other one is printed to stderr before an `auto` fallback, so an unexpected
+container run can be diagnosed. Consequences:
 
 - **Core parameter names must match the CLI's**: the core is called with `**params`
   (`tests/test_roundtrip.py` checks this).
-- **Keep heavy imports at module scope in `core/`**: only a failure to import the core module falls
-  back to the container. An import deferred into a function body fails the run instead.
+- **Every dependency `core/` imports, eagerly or lazily, belongs in `full`**: the pre-flight decides
+  from that list, so a deferred import of a `full` dependency (e.g. `sympy` in `utils/remap.py`) is
+  safe. A dependency missing from the list is caught only if `core/` imports it at module scope.
+- **An extra only some options need** is declared on those parameters with
+  `StimelaMeta(metadata={"requires_extra": "<extra>"})`; it is checked only when the run sets the
+  parameter away from its default. pfb-model-spec has none (`full` is its only extra).
 - **An `ImportError` meant to request the container** (e.g. an environment check) must be raised
   while `core/<cmd>.py` is imported, at module scope, with its `name` unset. One raised during the
   run propagates by design. `core/` raises none today.
