@@ -24,16 +24,11 @@ jobs:
         with:
           python-version: "3.10"
 
+      # setup-uv caches uv's cache directory (it sets UV_CACHE_DIR) on GitHub-hosted
+      # runners by default, keyed on OS, arch, Python and uv.lock. An actions/cache
+      # step on ~/.cache/uv would save nothing: uv no longer writes there.
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
-
-      - name: Cache uv dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/uv
-          key: ${{ runner.os }}-uv-${{ hashFiles('uv.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-uv-
 
       - name: Install dependencies
         run: uv sync --group dev
@@ -66,6 +61,10 @@ jobs:
           - os: ubuntu-24.04-arm
             python-version: "3.14"
             arch-label: ", arm64"
+            # Only `full`, which is what the image installs: another extra may
+            # have no aarch64 release (python-casacore has none), so the x86
+            # jobs alone install every extra.
+            extras: --extra full
 
     steps:
       - name: Check out code
@@ -79,20 +78,11 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
 
-      - name: Cache uv dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/uv
-          key: ${{ runner.os }}-${{ runner.arch }}-uv-py${{ matrix.python-version }}-${{ hashFiles('uv.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-uv-py${{ matrix.python-version }}-
-            ${{ runner.os }}-${{ runner.arch }}-uv-
-
       - name: Install dependencies
-        run: uv sync --extra full --group test
+        run: uv sync ${{ matrix.extras || '--all-extras' }} --group test
 
       - name: Run tests
-        run: uv run --extra full pytest -v
+        run: uv run ${{ matrix.extras || '--all-extras' }} pytest -v
 
   # Python 3.10 supports ONLY the lightweight install: the CLI plus hip-cargo's
   # container fallback, no `full` extra. `pfbspec --help` imports every
