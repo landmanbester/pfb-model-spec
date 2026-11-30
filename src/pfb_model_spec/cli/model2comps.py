@@ -182,12 +182,11 @@ def model2comps(
         # Only a missing install falls back to the container, so only the
         # imports and the pre-flight are guarded; the core call is not.
         try:
-            from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402
+            from hip_cargo.utils.runner import preflight  # noqa: E402
 
+            # Check the extras this run needs and remote must_exist URIs before any work.
+            preflight(model2comps, params)
             from pfb_model_spec.core.model2comps import model2comps as model2comps_core  # noqa: E402
-
-            # Pre-flight must_exist for remote URIs before dispatching.
-            preflight_remote_must_exist(model2comps, params)
         except ImportError as exc:
             # A failed import from this package is a bug, not a missing install.
             if backend == "native" or (exc.name or "").split(".")[0] == "pfb_model_spec":

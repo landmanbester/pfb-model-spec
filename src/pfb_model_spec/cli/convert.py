@@ -80,12 +80,11 @@ def convert(
         # Only a missing install falls back to the container, so only the
         # imports and the pre-flight are guarded; the core call is not.
         try:
-            from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402
+            from hip_cargo.utils.runner import preflight  # noqa: E402
 
+            # Check the extras this run needs and remote must_exist URIs before any work.
+            preflight(convert, params)
             from pfb_model_spec.core.convert import convert as convert_core  # noqa: E402
-
-            # Pre-flight must_exist for remote URIs before dispatching.
-            preflight_remote_must_exist(convert, params)
         except ImportError as exc:
             # A failed import from this package is a bug, not a missing install.
             if backend == "native" or (exc.name or "").split(".")[0] == "pfb_model_spec":
