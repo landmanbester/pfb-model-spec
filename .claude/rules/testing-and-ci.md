@@ -22,7 +22,9 @@ release.
   `ast` (re-exported, aliased or defined conditionally).
 - `tests/test_precommit.py` guards that the ruff `rev:` in `.pre-commit-config.yaml` equals the
   ruff in `uv.lock`; bump the hook when ruff moves in the lock.
-- Both template files set `pytestmark = pytest.mark.unit`. Mark new test files too: an unmarked file
+- `tests/test_extras.py` (hip-cargo's template) fails if any `full` requirement would install on
+  Python 3.10, on any of four platforms: every line must carry `python_version >= '3.11'`.
+- The template files set `pytestmark = pytest.mark.unit`. Mark new test files too: an unmarked file
   is silently deselected by `pytest -m unit`.
 - `tests/test_spec.py` guards that `SPEC_VERSION` is not behind the package `major.minor`.
 - `tests/_genesis.py` is a frozen fixture (the genesis writer) and must never be updated to follow
@@ -55,13 +57,14 @@ release.
   Jobs: `quality` (ruff, lint-only), a `test` matrix and a `lightweight` job. The
   full suite runs on the oldest and newest Python the `full` extra supports (`Tests (3.11)`,
   `Tests (3.14)`) plus `Tests (3.14, arm64)`; `UV_PYTHON` comes from the matrix (otherwise uv
-  follows `.python-version`). It installs with `uv sync --extra full --group test` and runs
-  `uv run --extra full pytest` (the `full` extra is required, or modelspec tests fail to import).
+  follows `.python-version`). The x86 jobs install with `uv sync --all-extras --group test` and run
+  `uv run --all-extras pytest`; the arm64 job sets `extras: --extra full`, which is what the image
+  installs (another extra may have no aarch64 release). `full` is the only extra today, so all three
+  test the same set, and the modelspec tests need it.
   **Python 3.10 is lightweight-only**: `Lightweight install (3.10)` installs without extras and runs
   `pfbspec --help`, which imports every `cli/` module; its Python must equal the `requires-python`
   floor. These job names are the required checks on `main` — renaming a job means updating the
-  ruleset. Until hip-cargo 0.5.0 is on PyPI, `Lightweight install (3.10)` does not check the
-  hip-cargo floor: `uv pip install .` honours the git source in `[tool.uv.sources]`.
+  ruleset. setup-uv caches uv's cache directory itself, so the workflows have no `actions/cache` step.
 - **`publish.yml`** — on `v*` tags: lint + a `test` job + `uv build` + PyPI trusted publishing
   (environment `pypi`); `publish` needs both `quality` and `test`. The tbump release commit never
   goes through a PR, so this is the only CI run that sees it. The `test` job's Python (`UV_PYTHON`
@@ -88,10 +91,12 @@ release.
   (`ci.yml` no longer reads the tag). Requires the `APP_CLIENT_ID`/`APP_PRIVATE_KEY` GitHub App secrets.
 
 ## 4. Dependencies (Dependabot)
-`.github/dependabot.yml` uses the **`uv` ecosystem** (keeps `pyproject.toml` + `uv.lock` in sync;
-the `pip` ecosystem would not update `uv.lock`). Bumps are grouped by update-type
-(minor+patch batched, major individual). Review requests come from `CODEOWNERS`, not the deprecated
-Dependabot `reviewers` key.
+`.github/dependabot.yml` (hip-cargo's template) upgrades Python packages only when necessary. The
+**`uv` ecosystem** entry (it keeps `pyproject.toml` + `uv.lock` in sync; `pip` would not update
+`uv.lock`) has `open-pull-requests-limit: 0`: no routine version-update PRs, while security updates
+still arrive (they ignore the limit), batched by the `python-security` group. Don't use `allow`
+instead: it filters security updates too. GitHub Actions stay on monthly version updates. Review
+requests come from `CODEOWNERS`, not the deprecated Dependabot `reviewers` key.
 
 A monthly **`docker`** entry bumps the Dockerfile's base images. The image's uv is a named
 `FROM ghcr.io/astral-sh/uv:<tag> AS uv` stage because Dependabot only reads `FROM` lines (a
