@@ -20,8 +20,6 @@ release.
   source, not the test. A generated core import whose module or function no longer exists fails;
   the signature check skips only a hand-written wrapper or a core function it cannot follow with
   `ast` (re-exported, aliased or defined conditionally).
-- `tests/test_precommit.py` guards that the ruff `rev:` in `.pre-commit-config.yaml` equals the
-  ruff in `uv.lock`; bump the hook when ruff moves in the lock.
 - `tests/test_extras.py` (hip-cargo's template) fails if any `full` requirement would install on
   Python 3.10, on any of four platforms: every line must carry `python_version >= '3.11'`.
 - The template files set `pytestmark = pytest.mark.unit`. Mark new test files too: an unmarked file
@@ -91,19 +89,22 @@ release.
   (`ci.yml` no longer reads the tag). Requires the `APP_CLIENT_ID`/`APP_PRIVATE_KEY` GitHub App secrets.
 
 ## 4. Dependencies (Dependabot)
-`.github/dependabot.yml` (hip-cargo's template) upgrades Python packages only when necessary. The
-**`uv` ecosystem** entry (it keeps `pyproject.toml` + `uv.lock` in sync; `pip` would not update
-`uv.lock`) has `open-pull-requests-limit: 0`: no routine version-update PRs, while security updates
-still arrive (they ignore the limit), batched by the `python-security` group. Don't use `allow`
-instead: it filters security updates too. GitHub Actions stay on monthly version updates. Review
-requests come from `CODEOWNERS`, not the deprecated Dependabot `reviewers` key.
+`.github/dependabot.yml` (hip-cargo's template) opens security updates only: the **`uv`** and
+**`github-actions`** entries have `open-pull-requests-limit: 0`, so there are no routine
+version-update PRs, while security updates still arrive (they ignore the limit, but need the
+repository's Dependabot alerts and security updates settings on), batched by the `*-security`
+groups. Don't use `allow` instead: it filters security updates too. There is no `docker` entry, as
+Dependabot has no Docker security updates. Review requests come from `CODEOWNERS`, not the
+deprecated Dependabot `reviewers` key. Version bumps are done by hand: GitHub Actions when
+deprecation warnings show up in the workflow logs.
 
-A monthly **`docker`** entry bumps the Dockerfile's base images. The image's uv is a named
-`FROM ghcr.io/astral-sh/uv:<tag> AS uv` stage because Dependabot only reads `FROM` lines (a
-`COPY --from=<image>` is never updated). Keep that uv no older than the one that writes `uv.lock`:
-`uv export --locked` re-checks the lock with it, and an old uv can reject a valid lock. Python
-minor/major bumps are ignored (the image's Python minor is chosen by hand). When a uv bump moves
-past the `uv_build` cap in `[build-system]` (`<0.14.0`), raise the cap.
+The ruff pre-commit hooks are `local` hooks running `uv run --no-sync ruff`, so they use the ruff
+in `uv.lock`; don't switch back to `astral-sh/ruff-pre-commit`, whose `rev` drifts from the lock.
+
+The image's uv is a named `FROM ghcr.io/astral-sh/uv:<tag> AS uv` stage (not
+`COPY --from=<image>`), bumped by hand. Keep it no older than the one that writes `uv.lock`:
+`uv export --locked` re-checks the lock with it, and an old uv can reject a valid lock. When a uv
+bump moves past the `uv_build` cap in `[build-system]` (`<0.14.0`), raise the cap.
 
 ## 5. Releases
 ```bash
