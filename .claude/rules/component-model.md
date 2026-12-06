@@ -233,8 +233,18 @@ copy to keep in sync; the "re-copy verbatim to re-sync" rule is retired.
 
 Owned by `build_mds_dataset`; `open_mds`/`model_from_mds` read it, so the field names must not drift:
 
-0.2 is 0.1 plus three optional attrs (#57); the `0.1 -> 0.2` step only rewrites `spec`, because
-an absent `weighting` already means "unknown".
+0.2 is 0.1 plus three optional attrs (#57). The `0.1 -> 0.2` step rewrites `spec` and **infers the
+weighting from `writer-version`** (a genesis store's `pfb-imaging-version`, renamed by the genesis
+step). If the writer is a pfb-imaging release in `_PFB_IMAGING_DEFAULT_WEIGHTING` (`utils/spec.py`),
+the store gets that release's default weighting. **This assumes the defaults were used:** a run with
+`--robustness`, or through a recipe (they pass Briggs -0.3), is recorded wrongly. Today every listed
+release (0.0.9rc1, 0.0.9, 0.0.10, 0.0.11) defaults to natural. pfb-imaging up to 0.0.8 recorded no
+version, so its stores, like pfb-model-spec's own `model2comps` output and any other writer, stay
+unknown. A store already carrying any weighting attr is left alone. pfb-imaging's `model2comps`
+writes the same version for a WSClean conversion as for its own model, so a WSClean model converted
+by those releases also reads as natural. A row maps robustness `None` to `"natural"`, and anything
+else to `"briggs"` with that robustness and the row's density (`"weights"` for every release before
+ratt-ru/pfb-imaging#436). Extend the table only from a pfb-imaging tag's own defaults, and cite it.
 
 | | `genesis` | `0.1` / `0.2` |
 |---|---|---|
@@ -250,7 +260,7 @@ an absent `weighting` already means "unknown".
 | `time_bounds` | absent | optional, absent in genesis; coord, dims `(t, bound)` |
 | `weights` | absent | optional, absent in genesis; dims `(stokes, t, f)`, fit weights, 0 = no data |
 | `flux_scale` attr | absent | optional, absent in genesis; `"intrinsic"` or `"apparent"` |
-| `weighting` attr | absent | 0.2 only, optional; `"natural"` or `"briggs"`; absent = unknown |
+| `weighting` attr | absent | 0.2 only, optional; `"natural"` or `"briggs"`; absent = unknown; inferred on upgrade for known pfb-imaging writers |
 | `robustness` attr | absent | 0.2 only; float Briggs robustness, present exactly when `weighting == "briggs"` |
 | `weight_density` attr | absent | 0.2 only; `"counts"` or `"weights"`, present exactly when `weighting == "briggs"` (the writer defaults it to `"weights"`) |
 
@@ -274,7 +284,7 @@ union of pixels non-zero in any plane, and `params`/`parametrisation`/`texpr`/`f
 The library is tested with **synthetic, measurement-set-free** data. `tests/test_modelspec.py`
 (+ `tests/_synth.py`): a multi-Gaussian, power-law cube is fit and rendered back, asserting an exact
 round-trip and integer-pixel-shift interpolation invariance. `tests/_genesis.py` and `tests/_spec_0_1.py` are frozen writers of the genesis and 0.1 `.mds` (never updated to follow the library);
-`tests/test_spec.py` covers the upgrade registry (lossless genesis → 0.1, error messages, the
+`tests/test_spec.py` covers the upgrade registry (lossless genesis → 0.1, the 0.1 → 0.2 weighting inference, error messages, the
 `SPEC_VERSION` guard) and `tests/test_convert.py` the `pfbspec convert` command. `tests/test_io.py` covers `model_to_ds`
 the same way, additionally asserting the written `.mds` zarr's attrs/coords. `tests/test_model2comps.py`
 writes a synthetic cube out as WSClean `-####-model.fits` planes, runs the converter, and asserts the

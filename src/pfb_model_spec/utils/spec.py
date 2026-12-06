@@ -65,13 +65,52 @@ def _genesis_to_0_1(ds: xr.Dataset) -> xr.Dataset:
     )
 
 
-def _0_1_to_0_2(ds: xr.Dataset) -> xr.Dataset:
-    """0.1 -> 0.2: a no-op apart from the ``spec`` attr.
+_WEIGHTING_ATTRS = ("weighting", "robustness", "weight_density")
 
-    0.2 adds the optional ``weighting``/``robustness``/``weight_density`` attrs (#57). A 0.1
-    `.mds` has none of them, and their absence reads as "weighting unknown".
+# writer-version -> (default robustness, default Briggs density) of each pfb-imaging release that
+# records its version in a .mds; robustness None means natural weighting. Read from
+# ratt-ru/pfb-imaging's tags: the version is importlib.metadata's (src/pfb_imaging/__init__.py),
+# and the weights come from `grid --robustness` (None at every tag below) and, from v0.0.11, from
+# `imager --robustness` (None). The density summed the weights at every tag. Releases up to v0.0.8
+# recorded no version, so their stores read "unknown" and match nothing here.
+# - "0.0.11" is also every main commit since the release (version still 0.0.11 at faf0b15). From
+#   ratt-ru/pfb-imaging#436 main's density defaults to counts, which cannot matter here, because
+#   the default robustness is still None.
+# - pfb-imaging's model2comps writes the same version whether it converted a pfb model or a WSClean
+#   one, so a WSClean model converted by these releases is read as natural too.
+# - pfb-model-spec's own model2comps records pfb-model-spec's version (0.0.2, 0.0.3, 0.1.x), and
+#   none of those appear here.
+_PFB_IMAGING_DEFAULT_WEIGHTING: dict[str, tuple[float | None, str]] = {
+    "0.0.9rc1": (None, "weights"),  # tag v0.0.9rc1: cli/grid.py robustness = None
+    "0.0.9": (None, "weights"),  # tag v0.0.9: cli/grid.py robustness = None
+    "0.0.10": (None, "weights"),  # tag v0.0.10: cli/grid.py robustness = None
+    "0.0.11": (None, "weights"),  # tag v0.0.11 and main to faf0b15: cli/grid.py, cli/imager.py None
+}
+
+
+def _default_weighting(writer_version: str) -> dict[str, str | float]:
+    """The weighting attrs a known pfb-imaging writer used by default; empty when not known."""
+    if writer_version not in _PFB_IMAGING_DEFAULT_WEIGHTING:
+        return {}
+    robustness, weight_density = _PFB_IMAGING_DEFAULT_WEIGHTING[writer_version]
+    if robustness is None:
+        return {"weighting": "natural"}
+    return {"weighting": "briggs", "robustness": float(robustness), "weight_density": weight_density}
+
+
+def _0_1_to_0_2(ds: xr.Dataset) -> xr.Dataset:
+    """0.1 -> 0.2: infer the imaging weighting from the pfb-imaging version that wrote the store.
+
+    0.2 adds the optional ``weighting``/``robustness``/``weight_density`` attrs (#57). A store
+    whose ``writer-version`` is a pfb-imaging release in ``_PFB_IMAGING_DEFAULT_WEIGHTING`` gets
+    that release's default weighting: the step assumes the defaults were used. Any other writer
+    stays unknown (no attrs), and a store that already carries any weighting attr is left alone.
+    Values are never changed, and the input is not mutated.
     """
-    return ds.assign_attrs(spec="0.2")
+    attrs: dict[str, str | float] = {"spec": "0.2"}
+    if not any(key in ds.attrs for key in _WEIGHTING_ATTRS):
+        attrs.update(_default_weighting(str(ds.attrs.get("writer-version", ""))))
+    return ds.assign_attrs(attrs)
 
 
 # from-spec -> (to-spec, step). A breaking release that leaves the schema alone still adds
