@@ -8,6 +8,8 @@ The model is the genesis fixture's, with a length-1 Stokes axis and the location
 ``comps``: exactly what ``upgrade(genesis_dataset())`` produced at 0.1.
 """
 
+from typing import Any
+
 import numpy as np
 import xarray as xr
 
@@ -18,7 +20,7 @@ TIME_BOUNDS = np.array([[-30.0, 30.0]])
 WEIGHTS = np.array([[[1.0, 0.0, 2.0]]])  # (stokes, t, f)
 
 
-def spec_0_1_dataset(**attr_overrides) -> xr.Dataset:
+def spec_0_1_dataset(**attr_overrides: Any) -> xr.Dataset:
     """A spec-0.1 `.mds` dataset; an override value of ``None`` deletes that attr."""
     attrs = {
         "writer-version": "0.1.1rc1",

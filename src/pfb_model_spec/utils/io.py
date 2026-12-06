@@ -11,6 +11,8 @@ optional imaging-weighting attrs. Older `.mds` datasets are upgraded on read
 (see `pfb_model_spec.utils.spec`).
 """
 
+import numbers
+
 import numpy as np
 import xarray as xr
 
@@ -33,7 +35,8 @@ def _weighting_attrs(
     Args:
         weighting: ``"natural"``, ``"briggs"`` or ``None`` (unknown, or Briggs when a
             ``robustness`` is given).
-        robustness: Briggs robustness; required under Briggs, refused under ``"natural"``.
+        robustness: Briggs robustness, a real number stored as given; required under Briggs,
+            refused under ``"natural"``.
         weight_density: ``"counts"`` or ``"weights"`` (the default under Briggs); refused
             under ``"natural"``.
 
@@ -41,12 +44,17 @@ def _weighting_attrs(
         The attrs to write; empty when the weighting is unknown.
 
     Raises:
+        TypeError: If ``robustness`` is not an int or a float (a bool or a string is refused).
         ValueError: If ``weighting`` or ``weight_density`` is not a known value, if a Briggs
             field is given with ``weighting="natural"``, or if the weighting is Briggs
             (stated, or implied by ``weight_density``) without a finite ``robustness``.
     """
     if weighting is not None and weighting not in _WEIGHTINGS:
         raise ValueError(f"weighting must be one of {_WEIGHTINGS}, got {weighting!r}")
+    if robustness is not None and (
+        not isinstance(robustness, numbers.Real) or isinstance(robustness, (bool, np.bool_))
+    ):
+        raise TypeError(f"robustness must be an int or a float, got {type(robustness).__name__} {robustness!r}")
     if weight_density is not None and weight_density not in _WEIGHT_DENSITIES:
         raise ValueError(f"weight_density must be one of {_WEIGHT_DENSITIES}, got {weight_density!r}")
     if weighting == "natural":
@@ -135,7 +143,9 @@ def build_mds_dataset(
         weighting: Optional imaging weighting the model was fitted with, ``"natural"`` or
             ``"briggs"``. ``None`` with no Briggs field is unknown and writes no weighting
             attrs; ``None`` with a ``robustness`` means Briggs.
-        robustness: Briggs robustness; required under Briggs, refused under ``"natural"``.
+        robustness: Briggs robustness, an int or a float, stored as a float exactly as given:
+            how a consumer reads it (pfb-imaging treats ``> 2`` as natural) is its own rule.
+            Required under Briggs, refused under ``"natural"``.
         weight_density: ``"counts"`` or ``"weights"``, what the Briggs density summed;
             ``None`` under Briggs writes ``"weights"`` (the legacy density). Refused under
             ``"natural"``.
@@ -148,6 +158,7 @@ def build_mds_dataset(
             ``freq_bounds``, ``time_bounds`` or ``weights`` have the wrong shape, if
             ``flux_scale`` is not ``"intrinsic"`` or ``"apparent"``, or if the weighting
             fields are invalid (see ``_weighting_attrs``).
+        TypeError: If ``robustness`` is not an int or a float.
     """
     stokes = list(stokes)
     if len(stokes) != coeffs.shape[0]:
@@ -288,6 +299,7 @@ def model_to_ds(
     Raises:
         ValueError: If ``model`` or ``stokes`` has the wrong shape, or a field forwarded to
             `build_mds_dataset` is invalid.
+        TypeError: If ``robustness`` is not an int or a float.
     """
     _weighting_attrs(weighting, robustness, weight_density)  # fail before the fit, not after
     if model.ndim != 4 or model.shape[-2:] != (ny, nx):

@@ -104,9 +104,10 @@ the FITS/astropy order, so callers (pfb-imaging, `model2comps`) no longer transp
   `"briggs"`; `None` with no Briggs field is unknown and writes nothing. Unstated fields take
   pfb-imaging's legacy meaning: a `robustness` with `weighting=None` means Briggs, and a Briggs
   `weight_density` left `None` is written as `"weights"` (pfb-imaging summed the weights before
-  ratt-ru/pfb-imaging#436), so a Briggs `.mds` always carries all three attrs. `robustness` is
-  stored as a float. Refused: an unknown `weighting` or `weight_density`, a non-finite
-  `robustness`, `robustness` or `weight_density` with `weighting="natural"`, and Briggs (stated,
+  ratt-ru/pfb-imaging#436), so a Briggs `.mds` always carries all three attrs. `robustness` must
+  be an int or a float (a bool or string raises `TypeError`) and is stored as a float exactly as
+  given; how to read it (pfb-imaging treats `> 2` as natural) is the consumer's rule. Refused: an
+  unknown `weighting` or `weight_density`, a non-finite `robustness`, `robustness` or `weight_density` with `weighting="natural"`, and Briggs (stated,
   or implied by a `weight_density` alone) without a `robustness`, for which there is no legacy
   default: pfb-imaging's unset robustness meant natural weighting.
 

@@ -1,5 +1,7 @@
 """Synthetic, self-contained tests of pfb_model_spec.utils.io (spec 0.2)."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 import xarray as xr
@@ -287,7 +289,7 @@ def test_an_empty_model_round_trips(tmp_path):
     assert img.shape == (1, 16, 24) and not img.any()
 
 
-def _build_tiny(**kwargs) -> xr.Dataset:
+def _build_tiny(**kwargs: Any) -> xr.Dataset:
     freq, _ = _tiny_args()
     return build_mds_dataset(
         np.ones((1, 1, 2)), np.array([1, 2]), np.array([3, 4]), "t0", ["t0"], "t", "f",
@@ -354,6 +356,27 @@ def test_model_to_ds_round_trips_the_weighting_attrs(tmp_path, kwargs, expected)
 def test_build_mds_dataset_validates_the_weighting_fields(kwargs, match):
     with pytest.raises(ValueError, match=match):
         _build_tiny(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"weighting": "briggs", "robustness": "0.5"}, "got str '0.5'"),
+        ({"robustness": True}, "got bool True"),
+        ({"weighting": "briggs", "robustness": np.bool_(False)}, "got bool np.False_"),
+        ({"weighting": "briggs", "robustness": 1 + 0j}, "got complex"),
+        ({"weighting": "natural", "robustness": "0"}, "got str '0'"),
+    ],
+)
+def test_build_mds_dataset_requires_a_real_robustness(kwargs, match):
+    with pytest.raises(TypeError, match=f"robustness must be an int or a float, {match}"):
+        _build_tiny(**kwargs)
+
+
+@pytest.mark.parametrize("robustness", [1, -2, 0.5, np.float32(0.25), np.int64(1), np.float64(-1.5)])
+def test_build_mds_dataset_stores_any_real_robustness_as_a_float(robustness):
+    ds = _build_tiny(weighting="briggs", robustness=robustness)
+    assert ds.attrs["robustness"] == float(robustness) and type(ds.attrs["robustness"]) is float
 
 
 def test_model_to_ds_rejects_bad_weighting_before_writing(tmp_path):

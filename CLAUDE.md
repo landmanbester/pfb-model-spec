@@ -45,8 +45,8 @@ minimalism**; when in doubt, consult [The Twelve Factor App](https://12factor.ne
   breaking version bump plus a registry step. See `.claude/rules/component-model.md` → "Spec versions".
   Spec 0.2 is unreleased, so the next release must be 0.2.0, not a 0.1.x patch.
 - **hip-cargo 0.5.0 pre-release chain (#52):** both hip-cargo floors are `>=0.5.0rc2` (from
-  PyPI), shipped as pfb-model-spec 0.1.1rc1. For the final 0.1.1, raise them to `>=0.5.0` once
-  hip-cargo 0.5.0 is out. Every `full` requirement carries `python_version >= '3.11'`.
+  PyPI), shipped as pfb-model-spec 0.1.1rc1. For the next release (0.2.0, see above), raise them
+  to `>=0.5.0` once hip-cargo 0.5.0 is out. Every `full` requirement carries `python_version >= '3.11'`.
 - **Deferred (not yet built):** the pfb-imaging `.dds` reading path (coupled to pfb-imaging's
   dataset format / daskms). See `.claude/rules/component-model.md`.
 
