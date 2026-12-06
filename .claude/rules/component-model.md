@@ -100,10 +100,15 @@ the FITS/astropy order, so callers (pfb-imaging, `model2comps`) no longer transp
   are validated (`freq_bounds` `(nfreq, 2)`, `time_bounds` `(ntime, 2)`, `weights`
   `(nstokes, ntime, nfreq)`, `flux_scale` in `{"intrinsic", "apparent"}`) and omitted when `None`.
   The keyword-only weighting fields (spec 0.2, #57) record the imaging weighting the model was
-  fitted with, so a consumer can rebuild its Briggs divisor: `weighting` is `"natural"` or
-  `"briggs"` (`None` = unknown, nothing written); `robustness` is required under `"briggs"` and
-  stored as a float; `weight_density` (`"counts"` or `"weights"`) is optional under `"briggs"`.
-  Either Briggs field without `weighting="briggs"` raises.
+  fitted with, so a consumer can rebuild its Briggs divisor. `weighting` is `"natural"` or
+  `"briggs"`; `None` with no Briggs field is unknown and writes nothing. Unstated fields take
+  pfb-imaging's legacy meaning: a `robustness` with `weighting=None` means Briggs, and a Briggs
+  `weight_density` left `None` is written as `"weights"` (pfb-imaging summed the weights before
+  ratt-ru/pfb-imaging#436), so a Briggs `.mds` always carries all three attrs. `robustness` is
+  stored as a float. Refused: an unknown `weighting` or `weight_density`, a non-finite
+  `robustness`, `robustness` or `weight_density` with `weighting="natural"`, and Briggs (stated,
+  or implied by a `weight_density` alone) without a `robustness`, for which there is no legacy
+  default: pfb-imaging's unset robustness meant natural weighting.
 
 ## The degrid API (`utils/degrid.py`)
 
@@ -246,8 +251,8 @@ an absent `weighting` already means "unknown".
 | `weights` | absent | optional, absent in genesis; dims `(stokes, t, f)`, fit weights, 0 = no data |
 | `flux_scale` attr | absent | optional, absent in genesis; `"intrinsic"` or `"apparent"` |
 | `weighting` attr | absent | 0.2 only, optional; `"natural"` or `"briggs"`; absent = unknown |
-| `robustness` attr | absent | 0.2 only; float Briggs robustness, present only when `weighting == "briggs"` |
-| `weight_density` attr | absent | 0.2 only, optional; `"counts"` or `"weights"`, present only when `weighting == "briggs"` |
+| `robustness` attr | absent | 0.2 only; float Briggs robustness, present exactly when `weighting == "briggs"` |
+| `weight_density` attr | absent | 0.2 only; `"counts"` or `"weights"`, present exactly when `weighting == "briggs"` (the writer defaults it to `"weights"`) |
 
 Unchanged attrs: `parametrisation`, `texpr`, `fexpr`, `cell_rad_x`, `cell_rad_y`, `npix_x`,
 `npix_y`, `center_x`, `center_y`, `ra`, `dec`, `flip_u`, `flip_v`, `flip_w`.

@@ -301,7 +301,6 @@ def _build_tiny(**kwargs) -> xr.Dataset:
     [
         ({}, {}),
         ({"weighting": "natural"}, {"weighting": "natural"}),
-        ({"weighting": "briggs", "robustness": -0.5}, {"weighting": "briggs", "robustness": -0.5}),
         (
             {"weighting": "briggs", "robustness": 0, "weight_density": "counts"},
             {"weighting": "briggs", "robustness": 0.0, "weight_density": "counts"},
@@ -310,10 +309,21 @@ def _build_tiny(**kwargs) -> xr.Dataset:
             {"weighting": "briggs", "robustness": -2.0, "weight_density": "weights"},
             {"weighting": "briggs", "robustness": -2.0, "weight_density": "weights"},
         ),
+        # legacy defaults: an unnamed Briggs density summed the weights
+        (
+            {"weighting": "briggs", "robustness": -0.5},
+            {"weighting": "briggs", "robustness": -0.5, "weight_density": "weights"},
+        ),
+        # legacy defaults: a robustness alone means Briggs
+        ({"robustness": 0.5}, {"weighting": "briggs", "robustness": 0.5, "weight_density": "weights"}),
+        (
+            {"robustness": 1.0, "weight_density": "counts"},
+            {"weighting": "briggs", "robustness": 1.0, "weight_density": "counts"},
+        ),
     ],
 )
 def test_model_to_ds_round_trips_the_weighting_attrs(tmp_path, kwargs, expected):
-    """What is written is what open_mds reads back; an unknown weighting writes nothing."""
+    """What is written is what open_mds reads back, legacy defaults filled in; unknown writes nothing."""
     freq, model = _tiny_args()
     name = str(tmp_path / "w.mds")
     model_to_ds(
@@ -331,13 +341,14 @@ def test_model_to_ds_round_trips_the_weighting_attrs(tmp_path, kwargs, expected)
     "kwargs, match",
     [
         ({"weighting": "uniform"}, "weighting must be one of"),
-        ({"weighting": "briggs"}, "needs a robustness"),
-        ({"weighting": "briggs", "robustness": float("nan")}, "robustness must be finite"),
         ({"weighting": "briggs", "robustness": 0.0, "weight_density": "bogus"}, "weight_density must be one of"),
-        ({"weighting": "natural", "robustness": 0.0}, "robustness may only be given with weighting='briggs'"),
-        ({"weighting": "natural", "weight_density": "counts"}, "weight_density may only be given"),
-        ({"robustness": 0.0}, "robustness may only be given"),
-        ({"weight_density": "counts"}, "weight_density may only be given"),
+        ({"weight_density": "bogus"}, "weight_density must be one of"),
+        ({"weighting": "briggs"}, "weighting='briggs', which needs a robustness"),
+        ({"weight_density": "counts"}, "weight_density='counts' implies Briggs, which needs a robustness"),
+        ({"weighting": "briggs", "robustness": float("nan")}, "robustness must be finite"),
+        ({"robustness": float("inf")}, "robustness must be finite"),
+        ({"weighting": "natural", "robustness": 0.0}, "robustness contradicts weighting='natural'"),
+        ({"weighting": "natural", "weight_density": "counts"}, "weight_density contradicts weighting='natural'"),
     ],
 )
 def test_build_mds_dataset_validates_the_weighting_fields(kwargs, match):

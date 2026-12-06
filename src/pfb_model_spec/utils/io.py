@@ -26,44 +26,49 @@ def _weighting_attrs(
 ) -> dict[str, str | float]:
     """Validate the imaging-weighting fields and return the `.mds` attrs they map to.
 
+    Unstated fields take pfb-imaging's legacy meaning: a ``robustness`` implies Briggs, and a
+    Briggs density that is not named summed the weights (as pfb-imaging did before
+    ratt-ru/pfb-imaging#436), so ``weight_density`` is always written under Briggs.
+
     Args:
-        weighting: ``"natural"``, ``"briggs"`` or ``None`` (unknown).
-        robustness: Briggs robustness; required under ``"briggs"``, refused otherwise.
-        weight_density: ``"counts"`` or ``"weights"``; optional under ``"briggs"``,
-            refused otherwise.
+        weighting: ``"natural"``, ``"briggs"`` or ``None`` (unknown, or Briggs when a
+            ``robustness`` is given).
+        robustness: Briggs robustness; required under Briggs, refused under ``"natural"``.
+        weight_density: ``"counts"`` or ``"weights"`` (the default under Briggs); refused
+            under ``"natural"``.
 
     Returns:
-        The attrs to write; empty when ``weighting`` is ``None``.
+        The attrs to write; empty when the weighting is unknown.
 
     Raises:
-        ValueError: If ``weighting`` or ``weight_density`` is not a known value, if
-            ``robustness`` is missing or not finite under ``"briggs"``, or if either Briggs
-            field is given without ``weighting="briggs"``.
+        ValueError: If ``weighting`` or ``weight_density`` is not a known value, if a Briggs
+            field is given with ``weighting="natural"``, or if the weighting is Briggs
+            (stated, or implied by ``weight_density``) without a finite ``robustness``.
     """
     if weighting is not None and weighting not in _WEIGHTINGS:
         raise ValueError(f"weighting must be one of {_WEIGHTINGS}, got {weighting!r}")
-    if weighting != "briggs":
+    if weight_density is not None and weight_density not in _WEIGHT_DENSITIES:
+        raise ValueError(f"weight_density must be one of {_WEIGHT_DENSITIES}, got {weight_density!r}")
+    if weighting == "natural":
         given = [
             name
             for name, value in (("robustness", robustness), ("weight_density", weight_density))
             if value is not None
         ]
         if given:
-            raise ValueError(
-                f"{' and '.join(given)} may only be given with weighting='briggs', got weighting={weighting!r}"
-            )
-        return {} if weighting is None else {"weighting": weighting}
+            raise ValueError(f"{' and '.join(given)} contradicts weighting='natural'")
+        return {"weighting": "natural"}
+    if weighting is None and robustness is None and weight_density is None:
+        return {}
+    # Briggs: stated, or implied by a Briggs field
     if robustness is None:
-        raise ValueError("weighting='briggs' needs a robustness")
+        # no legacy default exists: pfb-imaging's unset robustness meant natural weighting
+        why = "weighting='briggs'" if weighting == "briggs" else f"weight_density={weight_density!r} implies Briggs"
+        raise ValueError(f"{why}, which needs a robustness")
     robustness = float(robustness)
     if not np.isfinite(robustness):
         raise ValueError(f"robustness must be finite, got {robustness}")
-    attrs: dict[str, str | float] = {"weighting": weighting, "robustness": robustness}
-    if weight_density is not None:
-        if weight_density not in _WEIGHT_DENSITIES:
-            raise ValueError(f"weight_density must be one of {_WEIGHT_DENSITIES}, got {weight_density!r}")
-        attrs["weight_density"] = weight_density
-    return attrs
+    return {"weighting": "briggs", "robustness": robustness, "weight_density": weight_density or "weights"}
 
 
 def build_mds_dataset(
@@ -128,11 +133,12 @@ def build_mds_dataset(
         weights: Optional ``(nstokes, ntime, nfreq)`` fit weights; 0 means no data.
         flux_scale: Optional ``"intrinsic"`` or ``"apparent"``.
         weighting: Optional imaging weighting the model was fitted with, ``"natural"`` or
-            ``"briggs"``; ``None`` (unknown) writes no weighting attrs.
-        robustness: Briggs robustness; required with ``weighting="briggs"`` and refused
-            otherwise.
-        weight_density: Optional ``"counts"`` or ``"weights"``, what the Briggs density
-            summed; only with ``weighting="briggs"``.
+            ``"briggs"``. ``None`` with no Briggs field is unknown and writes no weighting
+            attrs; ``None`` with a ``robustness`` means Briggs.
+        robustness: Briggs robustness; required under Briggs, refused under ``"natural"``.
+        weight_density: ``"counts"`` or ``"weights"``, what the Briggs density summed;
+            ``None`` under Briggs writes ``"weights"`` (the legacy density). Refused under
+            ``"natural"``.
 
     Returns:
         The `.mds` ``xarray.Dataset`` (not yet written to disk).
