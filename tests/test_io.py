@@ -1,4 +1,4 @@
-"""Synthetic, self-contained tests of pfb_model_spec.utils.io (spec 0.1)."""
+"""Synthetic, self-contained tests of pfb_model_spec.utils.io (spec 0.2)."""
 
 import numpy as np
 import pytest
@@ -7,8 +7,9 @@ from numpy.testing import assert_allclose
 
 from pfb_model_spec.utils.io import build_mds_dataset, model_to_ds
 from pfb_model_spec.utils.modelspec import model_from_mds
-from pfb_model_spec.utils.spec import SPEC_VERSION, upgrade
+from pfb_model_spec.utils.spec import SPEC_VERSION, open_mds, upgrade
 from tests._genesis import genesis_dataset
+from tests._spec_0_1 import spec_0_1_dataset
 from tests._synth import gaussian2d, give_edges
 
 
@@ -284,3 +285,89 @@ def test_an_empty_model_round_trips(tmp_path):
     assert ds.sizes["comps"] == 0
     img = render_model_region(ds, time=0.0, freq_out=1.2e9)
     assert img.shape == (1, 16, 24) and not img.any()
+
+
+def _build_tiny(**kwargs) -> xr.Dataset:
+    freq, _ = _tiny_args()
+    return build_mds_dataset(
+        np.ones((1, 1, 2)), np.array([1, 2]), np.array([3, 4]), "t0", ["t0"], "t", "f",
+        np.array([0.0]), freq, 1e-5, 24, 16, 0.0, 0.0, False, False, False,
+        (0.0, 0.0), ["I"], "t", **kwargs,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({}, {}),
+        ({"weighting": "natural"}, {"weighting": "natural"}),
+        ({"weighting": "briggs", "robustness": -0.5}, {"weighting": "briggs", "robustness": -0.5}),
+        (
+            {"weighting": "briggs", "robustness": 0, "weight_density": "counts"},
+            {"weighting": "briggs", "robustness": 0.0, "weight_density": "counts"},
+        ),
+        (
+            {"weighting": "briggs", "robustness": -2.0, "weight_density": "weights"},
+            {"weighting": "briggs", "robustness": -2.0, "weight_density": "weights"},
+        ),
+    ],
+)
+def test_model_to_ds_round_trips_the_weighting_attrs(tmp_path, kwargs, expected):
+    """What is written is what open_mds reads back; an unknown weighting writes nothing."""
+    freq, model = _tiny_args()
+    name = str(tmp_path / "w.mds")
+    model_to_ds(
+        np.array([0.0]), freq, np.ones(3, bool), model, np.ones((3, 1)), name, 1e-5, 24, 16,
+        0.0, 0.0, False, False, False, (0.0, 0.0), ["I"], "t", **kwargs,
+    )  # fmt: skip
+    ds = open_mds(name)
+    got = {k: ds.attrs[k] for k in ("weighting", "robustness", "weight_density") if k in ds.attrs}
+    assert got == expected
+    if "robustness" in got:
+        assert type(got["robustness"]) is float
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"weighting": "uniform"}, "weighting must be one of"),
+        ({"weighting": "briggs"}, "needs a robustness"),
+        ({"weighting": "briggs", "robustness": float("nan")}, "robustness must be finite"),
+        ({"weighting": "briggs", "robustness": 0.0, "weight_density": "bogus"}, "weight_density must be one of"),
+        ({"weighting": "natural", "robustness": 0.0}, "robustness may only be given with weighting='briggs'"),
+        ({"weighting": "natural", "weight_density": "counts"}, "weight_density may only be given"),
+        ({"robustness": 0.0}, "robustness may only be given"),
+        ({"weight_density": "counts"}, "weight_density may only be given"),
+    ],
+)
+def test_build_mds_dataset_validates_the_weighting_fields(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        _build_tiny(**kwargs)
+
+
+def test_model_to_ds_rejects_bad_weighting_before_writing(tmp_path):
+    freq, model = _tiny_args()
+    name = tmp_path / "never.mds"
+    with pytest.raises(ValueError, match="needs a robustness"):
+        model_to_ds(
+            np.array([0.0]), freq, np.ones(3, bool), model, np.ones((3, 1)), str(name), 1e-5, 24, 16,
+            0.0, 0.0, False, False, False, (0.0, 0.0), ["I"], "t", weighting="briggs",
+        )  # fmt: skip
+    assert not name.exists()
+
+
+def test_build_mds_dataset_matches_the_upgraded_0_1_schema():
+    """A 0.1 store with every optional field upgrades to what the writer builds today."""
+    up = upgrade(spec_0_1_dataset())
+    built = build_mds_dataset(
+        up.coefficients.values, up.location_y.values, up.location_x.values,
+        up.attrs["parametrisation"], list(up.params.values), up.attrs["texpr"], up.attrs["fexpr"],
+        up.times.values, up.freqs.values, up.attrs["cell_rad_x"], up.attrs["npix_x"],
+        up.attrs["npix_y"], up.attrs["center_x"], up.attrs["center_y"], up.attrs["flip_u"],
+        up.attrs["flip_v"], up.attrs["flip_w"], (up.attrs["ra"], up.attrs["dec"]),
+        list(up.stokes.values), up.attrs["writer-version"],
+        freq_bounds=up.freq_bounds.values, time_bounds=up.time_bounds.values,
+        weights=up.weights.values, flux_scale=up.attrs["flux_scale"],
+    )  # fmt: skip
+    assert _schema(built) == _schema(up)
+    assert built.attrs == up.attrs

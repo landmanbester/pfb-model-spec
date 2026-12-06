@@ -2,11 +2,13 @@
 
 import numpy as np
 import pytest
+import xarray as xr
 from numpy.testing import assert_array_equal
 
 from pfb_model_spec import __version__
 from pfb_model_spec.utils.spec import LEGACY_SPEC, SPEC_VERSION, open_mds, spec_of, upgrade
 from tests._genesis import COEFFS, LOC_X, LOC_Y, genesis_dataset
+from tests._spec_0_1 import spec_0_1_dataset
 
 
 def _minor(version: str) -> tuple[int, int]:
@@ -21,7 +23,7 @@ def test_spec_version_is_not_behind_the_package():
 
 def test_upgrade_genesis_gives_the_current_schema():
     up = upgrade(genesis_dataset())
-    assert spec_of(up) == SPEC_VERSION == "0.1"
+    assert spec_of(up) == SPEC_VERSION == "0.2"
     assert up.coefficients.dims == ("stokes", "par", "comps")
     assert_array_equal(up.coefficients.values, COEFFS[None])
     assert list(up.stokes.values) == ["I"]
@@ -103,3 +105,35 @@ def test_genesis_with_multi_correlation_coefficients_is_rejected_clearly():
     assert isinstance(ds, xr.Dataset)
     with pytest.raises(ValueError, match="multi-correlation"):
         upgrade(ds)
+
+
+_WEIGHTING_ATTRS = ("weighting", "robustness", "weight_density")
+
+
+def test_upgrade_0_1_changes_only_the_spec_attr():
+    """0.1 -> 0.2 is a no-op: an absent weighting stays absent, i.e. unknown."""
+    old = spec_0_1_dataset()
+    up = upgrade(old)
+    assert spec_of(up) == SPEC_VERSION == "0.2"
+    assert not set(_WEIGHTING_ATTRS) & set(up.attrs)
+    xr.testing.assert_equal(up, old)  # values, dims and coords; attrs checked below
+    assert {k: v for k, v in up.attrs.items() if k != "spec"} == {k: v for k, v in old.attrs.items() if k != "spec"}
+    # the input is not mutated
+    assert old.attrs["spec"] == "0.1"
+
+
+def test_open_mds_upgrades_a_0_1_store_on_read(tmp_path):
+    path = tmp_path / "old.mds"
+    spec_0_1_dataset().to_zarr(path)
+    ds = open_mds(path)
+    assert spec_of(ds) == SPEC_VERSION
+    assert not set(_WEIGHTING_ATTRS) & set(ds.attrs)
+    assert ds.attrs["flux_scale"] == "intrinsic"
+    assert_array_equal(ds.coefficients.values, COEFFS[None])
+    assert_array_equal(ds.weights.values, spec_0_1_dataset().weights.values)
+
+
+def test_genesis_upgrades_through_0_1_to_the_current_spec():
+    up = upgrade(genesis_dataset())
+    assert spec_of(up) == SPEC_VERSION
+    assert not set(_WEIGHTING_ATTRS) & set(up.attrs)

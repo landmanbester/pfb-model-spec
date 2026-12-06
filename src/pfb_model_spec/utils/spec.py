@@ -17,7 +17,7 @@ from collections.abc import Callable
 
 import xarray as xr
 
-SPEC_VERSION = "0.1"
+SPEC_VERSION = "0.2"
 LEGACY_SPEC = "genesis"
 
 _STOKES = ("I", "Q", "U", "V")
@@ -65,10 +65,20 @@ def _genesis_to_0_1(ds: xr.Dataset) -> xr.Dataset:
     )
 
 
+def _0_1_to_0_2(ds: xr.Dataset) -> xr.Dataset:
+    """0.1 -> 0.2: a no-op apart from the ``spec`` attr.
+
+    0.2 adds the optional ``weighting``/``robustness``/``weight_density`` attrs (#57). A 0.1
+    `.mds` has none of them, and their absence reads as "weighting unknown".
+    """
+    return ds.assign_attrs(spec="0.2")
+
+
 # from-spec -> (to-spec, step). A breaking release that leaves the schema alone still adds
 # a no-op step here, so that every spec name is explicitly defined.
 _UPGRADES: dict[str, tuple[str, Callable[[xr.Dataset], xr.Dataset]]] = {
     LEGACY_SPEC: ("0.1", _genesis_to_0_1),
+    "0.1": ("0.2", _0_1_to_0_2),
 }
 
 

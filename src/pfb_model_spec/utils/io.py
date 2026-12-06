@@ -4,9 +4,10 @@ Geometry conventions (flips, phase-centre offsets) are a pfb-imaging/gridder con
 (`wgridder_conventions`) and are deliberately taken as arguments here rather than
 computed, so this module has no dependency on pfb-imaging.
 
-The current (`"0.1"`) `.mds` spec stores coefficients as `(stokes, par, comps)`, and every
+Since spec `"0.1"` a `.mds` stores coefficients as `(stokes, par, comps)`, and every
 model cube passed in or returned here is `(nband, nstokes, ny, nx)` -- the FITS/astropy
-`(Y, X)` order, so callers no longer transpose. Older `.mds` datasets are upgraded on read
+`(Y, X)` order, so callers no longer transpose. Spec `"0.2"` (the current one) adds the
+optional imaging-weighting attrs. Older `.mds` datasets are upgraded on read
 (see `pfb_model_spec.utils.spec`).
 """
 
@@ -15,6 +16,54 @@ import xarray as xr
 
 from pfb_model_spec.utils.modelspec import eval_coeffs_to_cube, fit_image_cube
 from pfb_model_spec.utils.spec import SPEC_VERSION
+
+_WEIGHTINGS = ("natural", "briggs")
+_WEIGHT_DENSITIES = ("counts", "weights")
+
+
+def _weighting_attrs(
+    weighting: str | None, robustness: float | None, weight_density: str | None
+) -> dict[str, str | float]:
+    """Validate the imaging-weighting fields and return the `.mds` attrs they map to.
+
+    Args:
+        weighting: ``"natural"``, ``"briggs"`` or ``None`` (unknown).
+        robustness: Briggs robustness; required under ``"briggs"``, refused otherwise.
+        weight_density: ``"counts"`` or ``"weights"``; optional under ``"briggs"``,
+            refused otherwise.
+
+    Returns:
+        The attrs to write; empty when ``weighting`` is ``None``.
+
+    Raises:
+        ValueError: If ``weighting`` or ``weight_density`` is not a known value, if
+            ``robustness`` is missing or not finite under ``"briggs"``, or if either Briggs
+            field is given without ``weighting="briggs"``.
+    """
+    if weighting is not None and weighting not in _WEIGHTINGS:
+        raise ValueError(f"weighting must be one of {_WEIGHTINGS}, got {weighting!r}")
+    if weighting != "briggs":
+        given = [
+            name
+            for name, value in (("robustness", robustness), ("weight_density", weight_density))
+            if value is not None
+        ]
+        if given:
+            raise ValueError(
+                f"{' and '.join(given)} may only be given with weighting='briggs', got weighting={weighting!r}"
+            )
+        return {} if weighting is None else {"weighting": weighting}
+    if robustness is None:
+        raise ValueError("weighting='briggs' needs a robustness")
+    robustness = float(robustness)
+    if not np.isfinite(robustness):
+        raise ValueError(f"robustness must be finite, got {robustness}")
+    attrs: dict[str, str | float] = {"weighting": weighting, "robustness": robustness}
+    if weight_density is not None:
+        if weight_density not in _WEIGHT_DENSITIES:
+            raise ValueError(f"weight_density must be one of {_WEIGHT_DENSITIES}, got {weight_density!r}")
+        attrs["weight_density"] = weight_density
+    return attrs
 
 
 def build_mds_dataset(
@@ -43,6 +92,9 @@ def build_mds_dataset(
     time_bounds: np.ndarray | None = None,
     weights: np.ndarray | None = None,
     flux_scale: str | None = None,
+    weighting: str | None = None,
+    robustness: float | None = None,
+    weight_density: str | None = None,
 ) -> xr.Dataset:
     """Assemble a `.mds` dataset at the current spec (``SPEC_VERSION``) from fitted coefficients.
 
@@ -75,14 +127,21 @@ def build_mds_dataset(
         time_bounds: Optional ``(ntime, 2)`` ``[lo, hi]`` that each time represents.
         weights: Optional ``(nstokes, ntime, nfreq)`` fit weights; 0 means no data.
         flux_scale: Optional ``"intrinsic"`` or ``"apparent"``.
+        weighting: Optional imaging weighting the model was fitted with, ``"natural"`` or
+            ``"briggs"``; ``None`` (unknown) writes no weighting attrs.
+        robustness: Briggs robustness; required with ``weighting="briggs"`` and refused
+            otherwise.
+        weight_density: Optional ``"counts"`` or ``"weights"``, what the Briggs density
+            summed; only with ``weighting="briggs"``.
 
     Returns:
         The `.mds` ``xarray.Dataset`` (not yet written to disk).
 
     Raises:
         ValueError: If ``stokes`` does not match ``coeffs``'s leading axis, if
-            ``freq_bounds``, ``time_bounds`` or ``weights`` have the wrong shape, or if
-            ``flux_scale`` is not ``"intrinsic"`` or ``"apparent"``.
+            ``freq_bounds``, ``time_bounds`` or ``weights`` have the wrong shape, if
+            ``flux_scale`` is not ``"intrinsic"`` or ``"apparent"``, or if the weighting
+            fields are invalid (see ``_weighting_attrs``).
     """
     stokes = list(stokes)
     if len(stokes) != coeffs.shape[0]:
@@ -136,6 +195,7 @@ def build_mds_dataset(
         if flux_scale not in ("intrinsic", "apparent"):
             raise ValueError(f"flux_scale must be 'intrinsic' or 'apparent', got {flux_scale!r}")
         attrs["flux_scale"] = flux_scale
+    attrs.update(_weighting_attrs(weighting, robustness, weight_density))
     return xr.Dataset(data_vars=data_vars, coords=coords, attrs=attrs)
 
 
@@ -164,6 +224,9 @@ def model_to_ds(
     freq_bounds: np.ndarray | None = None,
     time_bounds: np.ndarray | None = None,
     flux_scale: str | None = None,
+    weighting: str | None = None,
+    robustness: float | None = None,
+    weight_density: str | None = None,
 ) -> np.ndarray:
     """Fit a model cube to the component model, write it to a `.mds`, and re-render it.
 
@@ -205,6 +268,9 @@ def model_to_ds(
         time_bounds: Optional ``(ntime, 2)`` time edges, forwarded to `build_mds_dataset` and,
             for ``"fakenodes"``, used as the time fit domain.
         flux_scale: Optional ``"intrinsic"`` or ``"apparent"``, forwarded to `build_mds_dataset`.
+        weighting: Optional ``"natural"`` or ``"briggs"``, forwarded to `build_mds_dataset`.
+        robustness: Briggs robustness, forwarded to `build_mds_dataset`.
+        weight_density: Optional ``"counts"`` or ``"weights"``, forwarded to `build_mds_dataset`.
 
     The `.mds` always records ``weights`` from `wgt`, shape ``(nstokes, ntime, nband)``,
     zero outside `fsel`.
@@ -212,7 +278,12 @@ def model_to_ds(
     Returns:
         The model cube re-rendered from the fitted coefficients, shape
         `(nband, nstokes, ny, nx)`.
+
+    Raises:
+        ValueError: If ``model`` or ``stokes`` has the wrong shape, or a field forwarded to
+            `build_mds_dataset` is invalid.
     """
+    _weighting_attrs(weighting, robustness, weight_density)  # fail before the fit, not after
     if model.ndim != 4 or model.shape[-2:] != (ny, nx):
         raise ValueError(
             f"model must have shape (nband, nstokes, ny, nx) = (nband, nstokes, {ny}, {nx}), got {model.shape}"
@@ -263,6 +334,9 @@ def model_to_ds(
         time_bounds=time_bounds,
         weights=weights,
         flux_scale=flux_scale,
+        weighting=weighting,
+        robustness=robustness,
+        weight_density=weight_density,
     )
     coeff_dataset.to_zarr(mds_name, mode="w")
 

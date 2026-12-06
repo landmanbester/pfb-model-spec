@@ -40,8 +40,10 @@ minimalism**; when in doubt, consult [The Twelve Factor App](https://12factor.ne
   and the band-value-preserving histopolations `"box"`/`"tent"`; `model_to_ds` defaults to `"tent"`. See
   `.claude/rules/component-model.md` → "The library API".
 - **Spec versioning + `pfbspec convert`** (`utils/spec.py`, `core/convert.py`) — the current spec is
-  `"0.1"` (Stokes axis, `(Y, X)` cubes); older `.mds` stores upgrade on read; a schema change needs a
+  `"0.2"`: 0.1's Stokes axis and `(Y, X)` cubes, plus optional `weighting`/`robustness`/
+  `weight_density` attrs (#57). Older `.mds` stores upgrade on read; a schema change needs a
   breaking version bump plus a registry step. See `.claude/rules/component-model.md` → "Spec versions".
+  Spec 0.2 is unreleased, so the next release must be 0.2.0, not a 0.1.x patch.
 - **hip-cargo 0.5.0 pre-release chain (#52):** both hip-cargo floors are `>=0.5.0rc2` (from
   PyPI), shipped as pfb-model-spec 0.1.1rc1. For the final 0.1.1, raise them to `>=0.5.0` once
   hip-cargo 0.5.0 is out. Every `full` requirement carries `python_version >= '3.11'`.
