@@ -11,8 +11,15 @@ Typer CLI (`pfbspec`) whose commands are decorated so that Stimela cab definitio
 automatically, with container-fallback execution. The project prioritizes **simplicity and
 minimalism**; when in doubt, consult [The Twelve Factor App](https://12factor.net/).
 
-*Detailed architecture, domain logic, Python standards, and CI/CD rules are modularized into
-`.agents/rules/` for progressive disclosure — read the relevant file when working in that area.*
+Detailed architecture, domain logic, Python standards and CI/CD rules live in `.agents/rules/`.
+Before editing, read the rule file for the area you are working in:
+
+| Rule file | Read when |
+|---|---|
+| `.agents/rules/architecture.md` | editing `src/pfb_model_spec/**` |
+| `.agents/rules/component-model.md` | working on `src/pfb_model_spec/utils/{modelspec,io,spec,remap}.py`, the `.mds` format, or the fit/render routines |
+| `.agents/rules/python-standards.md` | editing or creating any `**/*.py` |
+| `.agents/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
 
 ## Current status
 
