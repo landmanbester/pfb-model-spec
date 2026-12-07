@@ -1,6 +1,6 @@
 """`.mds` spec versions and the one-way upgrade path between them.
 
-Policy (see `.claude/rules/component-model.md`): a spec is named after the ``major.minor``
+Policy (see `.agents/rules/component-model.md`): a spec is named after the ``major.minor``
 of the pfb-model-spec release that introduced it, and any schema change requires a breaking
 version bump. ``"genesis"`` is the legacy name of every pre-versioning ``.mds`` (a literal ``"0.0"`` is not
 a known spec). Older specs

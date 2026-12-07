@@ -23,7 +23,7 @@ from pfb_model_spec.utils.spec import upgrade
 
 # Stokes -> correlation expressions, matching africanus.model.coherency.convert
 # (verified elementwise; africanus is deliberately not a dependency here because
-# tests must stay self-contained -- see .claude/rules/testing-and-ci.md).
+# tests must stay self-contained -- see .agents/rules/testing-and-ci.md).
 _STOKES_TO_CORR: dict[str, dict[str, complex]] = {
     "XX": {"I": 1.0 + 0j, "Q": 1.0 + 0j},
     "XY": {"U": 1.0 + 0j, "V": 1.0j},
