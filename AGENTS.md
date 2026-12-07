@@ -19,7 +19,7 @@ Before editing, read the rule file for the area you are working in:
 | `.agents/rules/architecture.md` | editing `src/pfb_model_spec/**` |
 | `.agents/rules/component-model.md` | working on `src/pfb_model_spec/utils/{modelspec,io,spec,remap}.py`, the `.mds` format, or the fit/render routines |
 | `.agents/rules/python-standards.md` | editing or creating any `**/*.py` |
-| `.agents/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
+| `.agents/rules/testing-and-ci.md` | editing `tests/**`, `.github/workflows/**` or `docs/`, committing, or cutting a release |
 
 ## Current status
 
@@ -73,6 +73,9 @@ uv run --extra full pytest -v                           # run tests (the `full` 
   that say otherwise — see `.agents/rules/architecture.md` §6.
 - **Commit messages must be [Conventional Commits](https://www.conventionalcommits.org/)**
   (enforced by a `commit-msg` hook).
+- **The docs are generated** from the README, the CLI help strings and the docstrings (Sphinx, on
+  Read the Docs): a fact a user needs goes in the docstring or help string that owns it. After changing
+  one, build them strictly — see `.agents/rules/testing-and-ci.md` → "Documentation".
 
 ## Detailed rules (read on demand)
 
@@ -81,7 +84,7 @@ uv run --extra full pytest -v                           # run tests (the `full` 
 | `.agents/rules/architecture.md` | editing `src/pfb_model_spec/**` — package layout, cli/core split, container fallback, cab generation, image-tag lifecycle |
 | `.agents/rules/component-model.md` | working on the spec library, the `.mds` format, or the fit/render routines |
 | `.agents/rules/python-standards.md` | writing any `**/*.py` — type hints, Typer syntax, imports |
-| `.agents/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
+| `.agents/rules/testing-and-ci.md` | editing `tests/**`, `.github/workflows/**` or `docs/`, committing, or cutting a release |
 
 ## Project structure
 
@@ -94,6 +97,7 @@ src/pfb_model_spec/
 ├── utils/                 # spec.py (versions/upgrade) + modelspec.py (fit/render) + remap.py (flux-conserving regrid) + io.py (.mds write/re-render) + fits.py (portable FITS I/O)
 └── cabs/                  # AUTO-GENERATED Stimela YAMLs — never hand-edit
 tests/                     # synthetic, MS-free tests (+ _synth.py helpers)
+docs/                      # Sphinx generators + pages that arrange them; agent records (agents/, superpowers/) stay out of the site
 ```
 
 ## Agent skills

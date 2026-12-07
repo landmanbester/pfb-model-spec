@@ -34,6 +34,12 @@ Read this when editing or creating `**/*.py`.
 ## 5. Documentation
 - Google-style docstrings; document Args/Returns/Raises. Keep them concise.
 - Comment only where intent isn't obvious; prefer short inline comments.
+- Docstrings and CLI help strings are the published reference: the Sphinx site is generated from them
+  (see `testing-and-ci.md` → "Documentation"). Every public module, class and function in `utils/` and
+  `core/` needs a docstring written for a user of it; a NamedTuple or dataclass documents its fields
+  under `Attributes:`. A fact a user needs goes in the docstring or help string that owns it, never in a
+  hand-written page. Help strings live in `cli/*.py` and its cab: edit both, and check with
+  `tests/test_roundtrip.py`.
 
 ## 6. Canonical spec library
 `utils/modelspec.py` is the **canonical** spec library — pfb-imaging now imports it from here rather

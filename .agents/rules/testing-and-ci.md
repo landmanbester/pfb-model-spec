@@ -1,7 +1,7 @@
-# Testing, Committing & CI/CD
+# Testing, Committing, Docs & CI/CD
 
-Read this when editing `tests/**` or `.github/workflows/**`, when committing, or when cutting a
-release.
+Read this when editing `tests/**`, `.github/workflows/**` or `docs/`, when committing, or when
+cutting a release.
 
 ## 1. Testing
 - Tests are **synthetic and self-contained** — no measurement set, no `daskms`/`africanus`. Build
@@ -84,6 +84,10 @@ release.
   changes. The Dockerfile must also `COPY … LICENSE ./`, because `pyproject.toml` sets
   `license-files = ["LICENSE"]` (newer `uv_build` errors if the license glob matches nothing in the
   build context).
+- **`ci.yml`'s `Docs` job** builds the docs exactly as Read the Docs does (`.readthedocs.yaml`):
+  Python 3.12, `uv sync --frozen --no-default-groups --group docs --extra full`, then a strict
+  `sphinx-build`. It is a separate job because the docs import `utils/` and `core/`, which need the
+  `full` extra, and the `quality` job runs Python 3.10. Keep its sync flags equal to `.readthedocs.yaml`'s.
 - **`update-cabs.yml`** — on push to `main`, resets the image tag to `latest`, regenerates cabs, and
   pushes a commit tagged `[skip checks]`, which stops this workflow re-triggering on its own push
   (`ci.yml` no longer reads the tag). Requires the `APP_CLIENT_ID`/`APP_PRIVATE_KEY` GitHub App secrets.
@@ -106,7 +110,27 @@ The image's uv is a named `FROM ghcr.io/astral-sh/uv:<tag> AS uv` stage (not
 `uv export --locked` re-checks the lock with it, and an old uv can reject a valid lock. When a uv
 bump moves past the `uv_build` cap in `[build-system]` (`<0.14.0`), raise the cap.
 
-## 5. Releases
+## 5. Documentation (Read the Docs)
+The site (<https://pfb-model-spec.readthedocs.io>) is a quick read for people, generated, never
+written: the home page from `README.md` (repo-relative links pointed at GitHub, by
+`docs/readme_page.py`), the command page from the Typer help strings (one table per help panel, by
+`docs/command_page.py`) and the Python reference for `utils/` and `core/` from docstrings (Parameters,
+Variables, Raises and Returns as tables, by `docs/field_tables.py`). `docs/conf.py`'s
+`include_patterns` builds only those pages, so `docs/agents/`, `docs/superpowers/` and any future agent
+record stay out of the site; the generated pages are gitignored. `tests/test_docs_generators.py` pins
+the generators' edge cases.
+
+After changing a docstring, a help string or the README, build it as CI does (a warning fails):
+
+```bash
+uv sync --extra full --group docs
+uv run --extra full --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+```
+
+Fix a warning at its source (the docstring or help string), not in a page. The build also writes
+`llms.txt` and `llms-full.txt`, the whole site as Markdown for agents.
+
+## 6. Releases
 ```bash
 uv run tbump <version>      # e.g. uv run tbump 0.0.1
 ```
