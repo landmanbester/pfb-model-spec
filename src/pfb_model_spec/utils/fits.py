@@ -19,7 +19,17 @@ from pfb_model_spec import __version__
 
 
 def to4d(data: np.ndarray) -> np.ndarray:
-    """Broadcast an array of ndim <= 4 to 4D by prepending singleton axes."""
+    """Broadcast an array of ndim <= 4 to 4D by prepending singleton axes.
+
+    Args:
+        data: An array with 1 to 4 dimensions.
+
+    Returns:
+        A 4D view of ``data``; ``data`` itself when it is already 4D.
+
+    Raises:
+        ValueError: If ``data`` has more than 4 dimensions.
+    """
     if data.ndim == 4:
         return data
     elif data.ndim == 2:
