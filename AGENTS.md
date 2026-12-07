@@ -1,4 +1,4 @@
-# CLAUDE.md — Project Context
+# AGENTS.md — Project Context
 
 **pfb-model-spec** owns the *component model* used by
 [pfb-imaging](https://github.com/ratt-ru/pfb-imaging): a compact `.mds` ("model dataset")
@@ -11,8 +11,15 @@ Typer CLI (`pfbspec`) whose commands are decorated so that Stimela cab definitio
 automatically, with container-fallback execution. The project prioritizes **simplicity and
 minimalism**; when in doubt, consult [The Twelve Factor App](https://12factor.net/).
 
-*Detailed architecture, domain logic, Python standards, and CI/CD rules are modularized into
-`.claude/rules/` for progressive disclosure — read the relevant file when working in that area.*
+Detailed architecture, domain logic, Python standards and CI/CD rules live in `.agents/rules/`.
+Before editing, read the rule file for the area you are working in:
+
+| Rule file | Read when |
+|---|---|
+| `.agents/rules/architecture.md` | editing `src/pfb_model_spec/**` |
+| `.agents/rules/component-model.md` | working on `src/pfb_model_spec/utils/{modelspec,io,spec,remap}.py`, the `.mds` format, or the fit/render routines |
+| `.agents/rules/python-standards.md` | editing or creating any `**/*.py` |
+| `.agents/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
 
 ## Current status
 
@@ -30,25 +37,25 @@ minimalism**; when in doubt, consult [The Twelve Factor App](https://12factor.ne
   it with a Mueller beam, degrids to visibilities (ducc0) and converts Stokes to
   correlations; multi-region with per-row beam terms. Pure numpy — the calling application owns chunking, distribution and I/O.
   Consumed by pfb-imaging's `degrid-msv4` (ratt-ru/pfb-imaging#278). See
-  `.claude/rules/component-model.md` → "The degrid API".
+  `.agents/rules/component-model.md` → "The degrid API".
 - **Flux-conserving remap** (`utils/remap.py`, #23): `eval_coeffs_to_slice` / `render_model_region`
   render on the model's grid and remap onto any rectilinear output grid with a `"box"` or `"tent"`
   kernel (conserves flux when refining, coarsening or shifting; no wrap-around). `remap_coefficients`
   is a box-only shortcut for parametrisations linear in their coefficients; the image-space path must
-  always remain available. See `.claude/rules/component-model.md` → "The remap API".
+  always remain available. See `.agents/rules/component-model.md` → "The remap API".
 - **Frequency fit methods** (#29): `fit_image_cube` offers polynomial bases plus `"fakenodes"`
   and the band-value-preserving histopolations `"box"`/`"tent"`; `model_to_ds` defaults to `"tent"`. See
-  `.claude/rules/component-model.md` → "The library API".
+  `.agents/rules/component-model.md` → "The library API".
 - **Spec versioning + `pfbspec convert`** (`utils/spec.py`, `core/convert.py`) — the current spec is
   `"0.2"`: 0.1's Stokes axis and `(Y, X)` cubes, plus optional `weighting`/`robustness`/
   `weight_density` attrs (#57). Older `.mds` stores upgrade on read; a schema change needs a
-  breaking version bump plus a registry step. See `.claude/rules/component-model.md` → "Spec versions".
+  breaking version bump plus a registry step. See `.agents/rules/component-model.md` → "Spec versions".
   Spec 0.2 is unreleased, so the next release must be 0.2.0, not a 0.1.x patch.
 - **hip-cargo 0.5.0 pre-release chain (#52):** both hip-cargo floors are `>=0.5.0rc2` (from
   PyPI), shipped as pfb-model-spec 0.1.1rc1. For the next release (0.2.0, see above), raise them
   to `>=0.5.0` once hip-cargo 0.5.0 is out. Every `full` requirement carries `python_version >= '3.11'`.
 - **Deferred (not yet built):** the pfb-imaging `.dds` reading path (coupled to pfb-imaging's
-  dataset format / daskms). See `.claude/rules/component-model.md`.
+  dataset format / daskms). See `.agents/rules/component-model.md`.
 
 The full design + plan live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
 
@@ -60,10 +67,10 @@ uv run --extra full pytest -v                           # run tests (the `full` 
 ```
 
 - **Keep the project `.venv` synced before committing**: the `generate-cabs` hook runs
-  `uv run --no-sync hip-cargo …` from it — see `.claude/rules/testing-and-ci.md` → "Committing".
+  `uv run --no-sync hip-cargo …` from it — see `.agents/rules/testing-and-ci.md` → "Committing".
 - **Never change the container image tag** (`_container_image.py`, or the `image:` line in
   `cabs/*.yml`). The maintainer sets it by hand. This overrides older plans under `docs/superpowers/`
-  that say otherwise — see `.claude/rules/architecture.md` §6.
+  that say otherwise — see `.agents/rules/architecture.md` §6.
 - **Commit messages must be [Conventional Commits](https://www.conventionalcommits.org/)**
   (enforced by a `commit-msg` hook).
 
@@ -71,10 +78,10 @@ uv run --extra full pytest -v                           # run tests (the `full` 
 
 | Read this | When |
 |---|---|
-| `.claude/rules/architecture.md` | editing `src/pfb_model_spec/**` — package layout, cli/core split, container fallback, cab generation, image-tag lifecycle |
-| `.claude/rules/component-model.md` | working on the spec library, the `.mds` format, or the fit/render routines |
-| `.claude/rules/python-standards.md` | writing any `**/*.py` — type hints, Typer syntax, imports |
-| `.claude/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
+| `.agents/rules/architecture.md` | editing `src/pfb_model_spec/**` — package layout, cli/core split, container fallback, cab generation, image-tag lifecycle |
+| `.agents/rules/component-model.md` | working on the spec library, the `.mds` format, or the fit/render routines |
+| `.agents/rules/python-standards.md` | writing any `**/*.py` — type hints, Typer syntax, imports |
+| `.agents/rules/testing-and-ci.md` | editing `tests/**` or `.github/workflows/**`, committing, or cutting a release |
 
 ## Project structure
 

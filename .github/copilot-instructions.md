@@ -48,4 +48,4 @@ reviews**.
 - Lightweight install (`pip install pfb-model-spec`) → `hip-cargo` + `typer` only. Full install
   (`[full]`) adds the runtime stack. CI tests must run with the `full` extra.
 - Tests are synthetic (no measurement set). `pytest` needs `uv run --extra full`.
-- More detail lives in `CLAUDE.md` and `.claude/rules/`.
+- More detail lives in `AGENTS.md` and `.agents/rules/`.
