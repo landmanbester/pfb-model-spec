@@ -87,7 +87,7 @@ def test_model2comps_fits_roundtrip(tmp_path):
 
     # schema
     mds = xr.open_zarr(coeff_name, chunks=None)
-    assert mds.attrs["spec"] == "0.1"
+    assert mds.attrs["spec"] == "0.2"
     assert mds.attrs["writer-version"] == __version__
     assert list(mds.stokes.values) == ["I"]
     assert "stokes" not in mds.attrs

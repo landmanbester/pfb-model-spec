@@ -9,6 +9,7 @@ from pfb_model_spec.core.convert import convert
 from pfb_model_spec.utils.modelspec import model_from_mds
 from pfb_model_spec.utils.spec import SPEC_VERSION, upgrade
 from tests._genesis import genesis_cube, genesis_dataset
+from tests._spec_0_1 import spec_0_1_dataset
 
 
 def test_convert_upgrades_genesis_on_disk(tmp_path):
@@ -22,6 +23,17 @@ def test_convert_upgrades_genesis_on_disk(tmp_path):
     assert_allclose(model_from_mds(str(dst))[0, :, 0], genesis_cube().transpose(0, 2, 1), atol=1e-12)
     # the source is untouched
     assert xr.open_zarr(src, chunks=None).attrs["spec"] == "genesis"
+
+
+def test_convert_upgrades_a_0_1_store_on_disk(tmp_path):
+    src, dst = tmp_path / "old.mds", tmp_path / "new.mds"
+    spec_0_1_dataset().to_zarr(src)
+    convert(str(src), str(dst))
+    raw = xr.open_zarr(dst, chunks=None)
+    old = xr.open_zarr(src, chunks=None)
+    assert raw.attrs["spec"] == SPEC_VERSION and old.attrs["spec"] == "0.1"
+    assert "weighting" not in raw.attrs
+    xr.testing.assert_equal(raw, old)
 
 
 def test_convert_writes_a_current_spec_input_through(tmp_path):

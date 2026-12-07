@@ -22,11 +22,14 @@ From this, the model can be re-rendered to an image at any time, frequency, and 
 - **A schema change requires a breaking version bump** (minor while on 0.x). A breaking bump
   that leaves the schema alone still adds a no-op step to `_UPGRADES`, so every spec name is
   defined. `tests/test_spec.py` fails if `SPEC_VERSION` falls behind the package's `major.minor`.
+  It does not fail when the spec runs ahead: between releases `SPEC_VERSION` may name the next
+  minor (an unreleased spec), and the next release must then be that minor, never a patch.
 - Upgrades are one-way (older -> newer) pure `Dataset -> Dataset` steps chained by
   `upgrade()`. Every reader goes through `open_mds()`/`upgrade()`, so old `.mds` stores keep
   working; `pfbspec convert --input-mds IN --output-mds OUT` persists the same upgrade.
 - To add a spec: bump `SPEC_VERSION`, add the step to `_UPGRADES`, change
-  `build_mds_dataset`, and add a frozen fixture for the old spec next to `tests/_genesis.py`.
+  `build_mds_dataset`, and add a frozen fixture for the old spec next to `tests/_genesis.py`
+  (`tests/_spec_0_1.py` is the 0.1 one).
 - Optional fields may be added to a spec before its release is tagged; after that, any schema change is a bump.
 
 ## Axis convention ((Y, X), spec 0.1)
@@ -74,7 +77,8 @@ the FITS/astropy order, so callers (pfb-imaging, `model2comps`) no longer transp
 ## The I/O API (`utils/io.py`)
 
 - `model_to_ds(time, freq, fsel, model, wgt, mds_name, cell_rad, nx, ny, x0, y0, flip_u, flip_v,
-  flip_w, radec, stokes, writer_version, nbasisf=None, method="tent", sigmasq=1e-6, *, freq_bounds=None, time_bounds=None, flux_scale=None)` → fits
+  flip_w, radec, stokes, writer_version, nbasisf=None, method="tent", sigmasq=1e-6, *, freq_bounds=None, time_bounds=None, flux_scale=None,
+  weighting=None, robustness=None, weight_density=None)` → fits
   `model[fsel]` via `fit_image_cube`, writes the coefficients to `mds_name` (zarr, `mode="w"`), then
   re-renders the fit at every band in `freq` on its own grid (`eval_coeffs_to_cube`) and returns the resulting
   cube. `model` is `(nband, nstokes, ny, nx)`, `wgt` `(nband, nstokes)`, `stokes` a `list[str]`,
@@ -82,17 +86,30 @@ the FITS/astropy order, so callers (pfb-imaging, `model2comps`) no longer transp
   what pfb-imaging's `deconv.py` calls each minor cycle to persist and re-evaluate the component
   model — geometry (`x0`/`y0`/flips) is a gridder concern (`wgridder_conventions`) and is passed in
   rather than computed, so `io.py` has no dependency on `pfb_imaging`. The keyword-only
-  `freq_bounds`/`time_bounds`/`flux_scale` are forwarded to `build_mds_dataset`
+  `freq_bounds`/`time_bounds`/`flux_scale`/`weighting`/`robustness`/`weight_density` are forwarded
+  to `build_mds_dataset` (the weighting fields are validated before the fit)
   (`freq_bounds[fsel]` also gives the fit its band edges); `weights` is always
   written from `wgt`, zero outside `fsel`. An all-zero model writes an empty (`comps == 0`) `.mds`
   that renders to zeros.
 - `build_mds_dataset(coeffs, y_index, x_index, expr, params, texpr, fexpr, time, freq, cell_rad,
-  nx, ny, x0, y0, flip_u, flip_v, flip_w, radec, stokes, writer_version, *, freq_bounds=None, time_bounds=None, weights=None, flux_scale=None)` → the **single owner of the
+  nx, ny, x0, y0, flip_u, flip_v, flip_w, radec, stokes, writer_version, *, freq_bounds=None, time_bounds=None, weights=None, flux_scale=None,
+  weighting=None, robustness=None, weight_density=None)` → the **single owner of the
   `.mds` schema**: assembles the `xarray.Dataset` (data_vars/coords/attrs below) but does not write
   it. Both `model_to_ds` and the `model2comps` converter build through here, so the two write paths
   cannot drift from each other or from `model_from_mds`'s reader. The keyword-only sampling fields
   are validated (`freq_bounds` `(nfreq, 2)`, `time_bounds` `(ntime, 2)`, `weights`
   `(nstokes, ntime, nfreq)`, `flux_scale` in `{"intrinsic", "apparent"}`) and omitted when `None`.
+  The keyword-only weighting fields (spec 0.2, #57) record the imaging weighting the model was
+  fitted with, so a consumer can rebuild its Briggs divisor. `weighting` is `"natural"` or
+  `"briggs"`; `None` with no Briggs field is unknown and writes nothing. Unstated fields take
+  pfb-imaging's legacy meaning: a `robustness` with `weighting=None` means Briggs, and a Briggs
+  `weight_density` left `None` is written as `"weights"` (pfb-imaging summed the weights before
+  ratt-ru/pfb-imaging#436), so a Briggs `.mds` always carries all three attrs. `robustness` must
+  be an int or a float (a bool or string raises `TypeError`) and is stored as a float exactly as
+  given; how to read it (pfb-imaging treats `> 2` as natural) is the consumer's rule. Refused: an
+  unknown `weighting` or `weight_density`, a non-finite `robustness`, `robustness` or `weight_density` with `weighting="natural"`, and Briggs (stated,
+  or implied by a `weight_density` alone) without a `robustness`, for which there is no legacy
+  default: pfb-imaging's unset robustness meant natural weighting.
 
 ## The degrid API (`utils/degrid.py`)
 
@@ -213,11 +230,24 @@ copy to keep in sync; the "re-copy verbatim to re-sync" rule is retired.
   or schema change as a versioned spec revision (see "Spec versions"), never a silent edit.
 - Behavioural changes to the numerics are contract changes; cosmetic `ruff` formatting is not.
 
-## The `.mds` schema (spec 0.1)
+## The `.mds` schema (spec 0.2)
 
 Owned by `build_mds_dataset`; `open_mds`/`model_from_mds` read it, so the field names must not drift:
 
-| | `genesis` | `0.1` |
+0.2 is 0.1 plus three optional attrs (#57). The `0.1 -> 0.2` step rewrites `spec` and **infers the
+weighting from `writer-version`** (a genesis store's `pfb-imaging-version`, renamed by the genesis
+step). If the writer is a pfb-imaging release in `_PFB_IMAGING_DEFAULT_WEIGHTING` (`utils/spec.py`),
+the store gets that release's default weighting. **This assumes the defaults were used:** a run with
+`--robustness`, or through a recipe (they pass Briggs -0.3), is recorded wrongly. Today every listed
+release (0.0.9rc1, 0.0.9, 0.0.10, 0.0.11) defaults to natural. pfb-imaging up to 0.0.8 recorded no
+version, so its stores, like pfb-model-spec's own `model2comps` output and any other writer, stay
+unknown. A store already carrying any weighting attr is left alone. pfb-imaging's `model2comps`
+writes the same version for a WSClean conversion as for its own model, so a WSClean model converted
+by those releases also reads as natural. A row maps robustness `None` to `"natural"`, and anything
+else to `"briggs"` with that robustness and the row's density (`"weights"` for every release before
+ratt-ru/pfb-imaging#436). Extend the table only from a pfb-imaging tag's own defaults, and cite it.
+
+| | `genesis` | `0.1` / `0.2` |
 |---|---|---|
 | `coefficients` | dims `(par, comps)` | dims `(stokes, par, comps)` |
 | Stokes | `stokes` attr, a single product, e.g. `"I"` | `stokes` coord, dims `(stokes,)`, e.g. `["I", "Q", "U", "V"]`; no `stokes` attr |
@@ -226,11 +256,14 @@ Owned by `build_mds_dataset`; `open_mds`/`model_from_mds` read it, so the field 
 | `params`, `times`, `freqs` | dims `(par,)`, `(t,)`, `(f,)` | unchanged |
 | rendered cubes | x-major `(…, nx, ny)` | `(…, ny, nx)`, matching FITS/astropy |
 | version attr | `pfb-imaging-version` | `writer-version` |
-| `spec` attr | `"genesis"` (or missing) | `"0.1"` |
+| `spec` attr | `"genesis"` (or missing) | `"0.1"` / `"0.2"` |
 | `freq_bounds` | absent | optional, absent in genesis; coord, dims `(f, bound)`, `[lo, hi]` Hz per band |
 | `time_bounds` | absent | optional, absent in genesis; coord, dims `(t, bound)` |
 | `weights` | absent | optional, absent in genesis; dims `(stokes, t, f)`, fit weights, 0 = no data |
 | `flux_scale` attr | absent | optional, absent in genesis; `"intrinsic"` or `"apparent"` |
+| `weighting` attr | absent | 0.2 only, optional; `"natural"` or `"briggs"`; absent = unknown; inferred on upgrade for known pfb-imaging writers |
+| `robustness` attr | absent | 0.2 only; float Briggs robustness, present exactly when `weighting == "briggs"` |
+| `weight_density` attr | absent | 0.2 only; `"counts"` or `"weights"`, present exactly when `weighting == "briggs"` (the writer defaults it to `"weights"`) |
 
 Unchanged attrs: `parametrisation`, `texpr`, `fexpr`, `cell_rad_x`, `cell_rad_y`, `npix_x`,
 `npix_y`, `center_x`, `center_y`, `ra`, `dec`, `flip_u`, `flip_v`, `flip_w`.
@@ -251,8 +284,8 @@ union of pixels non-zero in any plane, and `params`/`parametrisation`/`texpr`/`f
 
 The library is tested with **synthetic, measurement-set-free** data. `tests/test_modelspec.py`
 (+ `tests/_synth.py`): a multi-Gaussian, power-law cube is fit and rendered back, asserting an exact
-round-trip and integer-pixel-shift interpolation invariance. `tests/_genesis.py` is a frozen writer of the genesis `.mds` (never updated to follow the library);
-`tests/test_spec.py` covers the upgrade registry (lossless genesis → 0.1, error messages, the
+round-trip and integer-pixel-shift interpolation invariance. `tests/_genesis.py` and `tests/_spec_0_1.py` are frozen writers of the genesis and 0.1 `.mds` (never updated to follow the library);
+`tests/test_spec.py` covers the upgrade registry (lossless genesis → 0.1, the 0.1 → 0.2 weighting inference, error messages, the
 `SPEC_VERSION` guard) and `tests/test_convert.py` the `pfbspec convert` command. `tests/test_io.py` covers `model_to_ds`
 the same way, additionally asserting the written `.mds` zarr's attrs/coords. `tests/test_model2comps.py`
 writes a synthetic cube out as WSClean `-####-model.fits` planes, runs the converter, and asserts the

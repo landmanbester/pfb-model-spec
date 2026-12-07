@@ -25,8 +25,8 @@ release.
 - The template files set `pytestmark = pytest.mark.unit`. Mark new test files too: an unmarked file
   is silently deselected by `pytest -m unit`.
 - `tests/test_spec.py` guards that `SPEC_VERSION` is not behind the package `major.minor`.
-- `tests/_genesis.py` is a frozen fixture (the genesis writer) and must never be updated to follow
-  the library.
+- `tests/_genesis.py` and `tests/_spec_0_1.py` are frozen fixtures (the genesis and 0.1 writers)
+  and must never be updated to follow the library.
 - `tests/test_lightweight_import.py` guards that `import pfb_model_spec` does **not** import
   `modelspec` (keeps the lightweight install intact).
 

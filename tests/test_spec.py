@@ -2,11 +2,14 @@
 
 import numpy as np
 import pytest
+import xarray as xr
 from numpy.testing import assert_array_equal
 
 from pfb_model_spec import __version__
+from pfb_model_spec.utils import spec as spec_module
 from pfb_model_spec.utils.spec import LEGACY_SPEC, SPEC_VERSION, open_mds, spec_of, upgrade
 from tests._genesis import COEFFS, LOC_X, LOC_Y, genesis_dataset
+from tests._spec_0_1 import spec_0_1_dataset
 
 
 def _minor(version: str) -> tuple[int, int]:
@@ -21,7 +24,7 @@ def test_spec_version_is_not_behind_the_package():
 
 def test_upgrade_genesis_gives_the_current_schema():
     up = upgrade(genesis_dataset())
-    assert spec_of(up) == SPEC_VERSION == "0.1"
+    assert spec_of(up) == SPEC_VERSION == "0.2"
     assert up.coefficients.dims == ("stokes", "par", "comps")
     assert_array_equal(up.coefficients.values, COEFFS[None])
     assert list(up.stokes.values) == ["I"]
@@ -103,3 +106,99 @@ def test_genesis_with_multi_correlation_coefficients_is_rejected_clearly():
     assert isinstance(ds, xr.Dataset)
     with pytest.raises(ValueError, match="multi-correlation"):
         upgrade(ds)
+
+
+_WEIGHTING_ATTRS = ("weighting", "robustness", "weight_density")
+_PFB_IMAGING_VERSIONS = ("0.0.9rc1", "0.0.9", "0.0.10", "0.0.11")
+
+
+def _weighting_of(ds: xr.Dataset) -> dict:
+    return {k: ds.attrs[k] for k in _WEIGHTING_ATTRS if k in ds.attrs}
+
+
+def _rest_of(attrs: dict) -> dict:
+    return {k: v for k, v in attrs.items() if k != "spec" and k not in _WEIGHTING_ATTRS}
+
+
+@pytest.mark.parametrize("writer", _PFB_IMAGING_VERSIONS)
+def test_upgrade_0_1_infers_a_known_pfb_imaging_writers_default_weighting(writer):
+    """Every pfb-imaging release that records its version defaults to natural weighting."""
+    old = spec_0_1_dataset(**{"writer-version": writer})
+    up = upgrade(old)
+    assert spec_of(up) == SPEC_VERSION == "0.2"
+    assert _weighting_of(up) == {"weighting": "natural"}
+    xr.testing.assert_equal(up, old)  # values, dims and coords
+    assert _rest_of(up.attrs) == _rest_of(old.attrs)
+    # the input is not mutated
+    assert old.attrs["spec"] == "0.1" and not _weighting_of(old)
+
+
+def test_upgrade_0_1_maps_a_briggs_default(monkeypatch):
+    """A row with a default robustness writes Briggs, that robustness and its density."""
+    monkeypatch.setitem(spec_module._PFB_IMAGING_DEFAULT_WEIGHTING, "9.9.9", (-0.3, "weights"))
+    up = upgrade(spec_0_1_dataset(**{"writer-version": "9.9.9"}))
+    assert _weighting_of(up) == {"weighting": "briggs", "robustness": -0.3, "weight_density": "weights"}
+    assert type(up.attrs["robustness"]) is float
+
+
+@pytest.mark.parametrize(
+    "writer",
+    [
+        "0.1.1rc1",  # pfb-model-spec's model2comps (the fixture's default)
+        "0.1.0",
+        "0.0.3",  # pfb-model-spec 0.0.3's model2comps, written as pfb-imaging-version
+        "0.0.8",  # no pfb-imaging release before 0.0.9rc1 recorded a version
+        "unknown",
+        "test",
+        None,
+    ],
+)
+def test_upgrade_0_1_leaves_an_unknown_writers_weighting_unknown(writer):
+    old = spec_0_1_dataset(**{"writer-version": writer})
+    up = upgrade(old)
+    assert spec_of(up) == SPEC_VERSION
+    assert not _weighting_of(up)
+    xr.testing.assert_equal(up, old)
+    assert _rest_of(up.attrs) == _rest_of(old.attrs)
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        {"weighting": "briggs", "robustness": 0.5, "weight_density": "counts"},
+        {"weighting": "natural"},
+        {"robustness": 1.0},  # malformed, but not this step's to rewrite
+    ],
+)
+def test_upgrade_0_1_leaves_an_existing_weighting_alone(existing):
+    old = spec_0_1_dataset(**{"writer-version": "0.0.11", **existing})
+    up = upgrade(old)
+    assert spec_of(up) == SPEC_VERSION
+    assert _weighting_of(up) == existing
+
+
+def test_open_mds_upgrades_a_0_1_store_on_read(tmp_path):
+    path = tmp_path / "old.mds"
+    spec_0_1_dataset(**{"writer-version": "0.0.11"}).to_zarr(path)
+    ds = open_mds(path)
+    assert spec_of(ds) == SPEC_VERSION
+    assert _weighting_of(ds) == {"weighting": "natural"}
+    assert ds.attrs["flux_scale"] == "intrinsic"
+    assert_array_equal(ds.coefficients.values, COEFFS[None])
+    assert_array_equal(ds.weights.values, spec_0_1_dataset().weights.values)
+    # the store itself is untouched
+    assert "weighting" not in xr.open_zarr(path, chunks=None).attrs
+
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [
+        ("0.0.11", {"weighting": "natural"}),  # pfb-imaging 0.0.11's deconv/kclean/sara/model2comps
+        ("0.0.3", {}),  # the fixture default: pfb-model-spec 0.0.3's model2comps
+        (None, {}),  # pfb-imaging <= 0.0.8 recorded no version
+    ],
+)
+def test_genesis_upgrades_through_0_1_to_the_current_spec(version, expected):
+    up = upgrade(genesis_dataset(**{"pfb-imaging-version": version}))
+    assert spec_of(up) == SPEC_VERSION
+    assert _weighting_of(up) == expected
