@@ -44,6 +44,8 @@ Read this when editing or creating `**/*.py`.
 ## 6. Canonical spec library
 `utils/modelspec.py` is the **canonical** spec library — pfb-imaging now imports it from here rather
 than the other way around, so it is no longer a vendored copy *of* pfb-imaging (`tests/_synth.py`
-likewise originated upstream). Do **not** restyle or "improve" them: the public signatures, return
-tuples, and `.mds` schema are a cross-repo contract, so cosmetic churn risks silent behavioural
-drift. See `component-model.md` → "Ownership".
+likewise originated upstream). Their public signatures, return tuples, numerics and the `.mds`
+schema are a cross-repo contract, so do not restyle or refactor the code: cosmetic churn risks silent
+behavioural drift. Changes that only improve the documentation (docstrings, comments) are allowed, and
+welcome, since the docs site publishes the docstrings; they describe the code as it is and leave it
+untouched. See `component-model.md` → "Ownership".
