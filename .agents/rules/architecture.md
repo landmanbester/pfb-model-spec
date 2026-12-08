@@ -127,5 +127,4 @@ value on a branch is expected, not a bug:
 
 **Agents never change the image tag.** Do not edit `_container_image.py`, and do not hand-edit
 the `image:` line in `cabs/*.yml` (the pre-commit hook regenerates it from `CONTAINER_IMAGE`).
-Whatever value is on the branch is the maintainer's choice, so leave it as it is. This overrides any older plan or
-spec under `docs/superpowers/` that says to set a feature-branch tag.
+Whatever value is on the branch is the maintainer's choice, so leave it as it is.

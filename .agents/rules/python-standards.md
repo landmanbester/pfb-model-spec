@@ -34,10 +34,18 @@ Read this when editing or creating `**/*.py`.
 ## 5. Documentation
 - Google-style docstrings; document Args/Returns/Raises. Keep them concise.
 - Comment only where intent isn't obvious; prefer short inline comments.
+- Docstrings and CLI help strings are the published reference: the Sphinx site is generated from them
+  (see `testing-and-ci.md` → "Documentation"). Every public module, class and function in `utils/` and
+  `core/` needs a docstring written for a user of it; a NamedTuple or dataclass documents its fields
+  under `Attributes:`. A fact a user needs goes in the docstring or help string that owns it, never in a
+  hand-written page. Help strings live in `cli/*.py` and its cab: edit both, and check with
+  `tests/test_roundtrip.py`.
 
 ## 6. Canonical spec library
 `utils/modelspec.py` is the **canonical** spec library — pfb-imaging now imports it from here rather
 than the other way around, so it is no longer a vendored copy *of* pfb-imaging (`tests/_synth.py`
-likewise originated upstream). Do **not** restyle or "improve" them: the public signatures, return
-tuples, and `.mds` schema are a cross-repo contract, so cosmetic churn risks silent behavioural
-drift. See `component-model.md` → "Ownership".
+likewise originated upstream). Their public signatures, return tuples, numerics and the `.mds`
+schema are a cross-repo contract, so do not restyle or refactor the code: cosmetic churn risks silent
+behavioural drift. Changes that only improve the documentation (docstrings, comments) are allowed, and
+welcome, since the docs site publishes the docstrings; they describe the code as it is and leave it
+untouched. See `component-model.md` → "Ownership".

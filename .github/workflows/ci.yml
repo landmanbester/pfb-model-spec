@@ -39,6 +39,27 @@ jobs:
       - name: Lint code
         run: uv run ruff check .
 
+  # Same build as Read the Docs (.readthedocs.yaml, same uv sync flags): a warning, such as a broken
+  # cross-reference or a malformed docstring, fails it. Its own job because the docs import utils/ and
+  # core/, which need the `full` extra, and that installs nothing on the quality job's Python 3.10.
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"  # Read the Docs' Python
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Install dependencies
+        run: uv sync --frozen --no-default-groups --group docs --extra full
+
+      - name: Build the docs
+        run: uv run --no-sync sphinx-build -W --keep-going -b html docs docs/_build/html
+
   test:
     # Job names are what branch protection requires: Tests (3.11), Tests (3.14),
     # Tests (3.14, arm64), plus Lightweight install (3.10) below.
@@ -79,7 +100,8 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install dependencies
-        run: uv sync ${{ matrix.extras || '--all-extras' }} --group test
+        # docs: the field-table test in test_docs_generators.py runs a Sphinx build.
+        run: uv sync ${{ matrix.extras || '--all-extras' }} --group test --group docs
 
       - name: Run tests
         run: uv run ${{ matrix.extras || '--all-extras' }} pytest -v
