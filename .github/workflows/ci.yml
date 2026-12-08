@@ -100,7 +100,8 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install dependencies
-        run: uv sync ${{ matrix.extras || '--all-extras' }} --group test
+        # docs: the field-table test in test_docs_generators.py runs a Sphinx build.
+        run: uv sync ${{ matrix.extras || '--all-extras' }} --group test --group docs
 
       - name: Run tests
         run: uv run ${{ matrix.extras || '--all-extras' }} pytest -v
