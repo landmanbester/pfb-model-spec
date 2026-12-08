@@ -1,7 +1,8 @@
 """Sphinx configuration: every page is generated.
 
-The home page comes from ``README.md``, the command reference from the Typer app's help strings and the
-Python reference from docstrings. Pages under ``docs/`` only arrange them.
+The home page comes from ``README.md``, the command reference from the Typer app's help strings, the
+Python reference from docstrings, and the glossary from ``GLOSSARY.md``. Pages under ``docs/`` only
+arrange them.
 """
 
 import os
@@ -23,6 +24,7 @@ MOCK_IMPORTS: list[str] = []
 DOCS = Path(__file__).parent
 sys.path.insert(0, str(DOCS))
 import command_page  # noqa: E402  (lives next to this file)
+import glossary_page  # noqa: E402
 import readme_page  # noqa: E402
 
 readme_page.write(DOCS.parent / "README.md", DOCS / "readme.md", REPO)
@@ -30,6 +32,7 @@ readme_page.write(DOCS.parent / "README.md", DOCS / "readme.md", REPO)
 from pfb_model_spec.cli import app  # noqa: E402
 
 command_page.write(app, "pfbspec", DOCS / "reference" / "command.md")
+glossary_page.write(DOCS.parent / "GLOSSARY.md", DOCS / "glossary.md")
 
 project = PROJECT
 author = AUTHOR
@@ -52,7 +55,7 @@ root_doc = "index"
 # The docs are a quick read for people: only these pages build. Agent records under docs/ (ADRs, design
 # notes, plans, wikis, whatever the folder is called) stay out without being named. readme.md is not
 # listed: index.md includes it. Add a page here only when the user asks for one (a tutorial, a how-to).
-include_patterns = ["index.md", "reference/**"]
+include_patterns = ["index.md", "glossary.md", "reference/**"]
 exclude_patterns = ["_build"]
 templates_path = ["_templates"]
 

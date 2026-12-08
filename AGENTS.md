@@ -73,8 +73,8 @@ uv run --extra full pytest -v                           # run tests (the `full` 
   that say otherwise — see `.agents/rules/architecture.md` §6.
 - **Commit messages must be [Conventional Commits](https://www.conventionalcommits.org/)**
   (enforced by a `commit-msg` hook).
-- **The docs are generated** from the README, the CLI help strings and the docstrings (Sphinx, on
-  Read the Docs): a fact a user needs goes in the docstring or help string that owns it. After changing
+- **The docs are generated** from the README, the CLI help strings, the docstrings and `GLOSSARY.md`
+  (Sphinx, on Read the Docs): a fact a user needs goes in the docstring or help string that owns it. After changing
   one, build them strictly — see `.agents/rules/testing-and-ci.md` → "Documentation".
 
 ## Detailed rules (read on demand)
@@ -112,4 +112,4 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily). See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root (ADRs created lazily). The glossary is also the docs' glossary page. See `docs/agents/domain.md`.

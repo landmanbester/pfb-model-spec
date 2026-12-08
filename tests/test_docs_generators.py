@@ -1,8 +1,8 @@
-"""The docs generators in ``docs/``: the README copy and the command page.
+"""The docs generators in ``docs/``: the README copy, the command page and the glossary page.
 
 They run inside the Sphinx build; these tests pin edge cases a project's own sources may not exercise
-(reference-style links, command groups, positional arguments, help panels, custom parsers), which the
-shared autodocs copies rely on.
+(reference-style links, command groups, positional arguments, help panels, custom parsers, glossary
+sections), which the shared autodocs copies rely on.
 """
 
 import sys
@@ -14,6 +14,7 @@ import typer
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "docs"))
 import command_page  # noqa: E402  (lives in docs/, outside the package)
+import glossary_page  # noqa: E402
 import readme_page  # noqa: E402
 
 pytestmark = pytest.mark.unit
@@ -104,3 +105,19 @@ def test_command_page_groups_options_by_help_panel() -> None:
     assert page.index("## Input") < page.index("## Fitting") < page.index("## Options")
     assert "| `--order` `INTEGER` | `2` | Order. |" in page
     assert "## Required" not in page
+
+
+def test_glossary_keeps_terms_and_drops_avoid_lines(tmp_path: Path) -> None:
+    glossary = tmp_path / "GLOSSARY.md"
+    glossary.write_text(
+        "# Glossary\n\nTerms used here.\n\n## Language\n\n### Imaging\n\n"
+        "**Snapshot**:\nOne correlator dump.\n_Avoid_: frame\n\n"
+        "**Pipe | line**:\nA chain of stages.\n",
+        encoding="utf-8",
+    )
+    page = glossary_page.render(glossary)
+    assert page.startswith("# Glossary\n")
+    assert "## Imaging" in page
+    assert "| **Snapshot** | One correlator dump. |" in page
+    assert "frame" not in page
+    assert "| **Pipe \\| line** | A chain of stages. |" in page

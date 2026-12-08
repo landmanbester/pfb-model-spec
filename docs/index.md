@@ -7,4 +7,5 @@
 
 reference/command
 reference/api
+glossary
 ```

@@ -114,17 +114,28 @@ bump moves past the `uv_build` cap in `[build-system]` (`<0.14.0`), raise the ca
 The site (<https://pfb-model-spec.readthedocs.io>) is a quick read for people, generated, never
 written: the home page from `README.md` (repo-relative links pointed at GitHub, by
 `docs/readme_page.py`), the command page from the Typer help strings (one table per help panel, by
-`docs/command_page.py`) and the Python reference for `utils/` and `core/` from docstrings (Parameters,
-Variables, Raises and Returns as tables, by `docs/field_tables.py`). `docs/conf.py`'s
-`include_patterns` builds only those pages, so `docs/agents/`, `docs/superpowers/` and any future agent
-record stay out of the site; the generated pages are gitignored. `tests/test_docs_generators.py` pins
+`docs/command_page.py`), the Python reference for `utils/` and `core/` from docstrings (Parameters,
+Variables, Raises and Returns as tables, by `docs/field_tables.py`) and the glossary from `GLOSSARY.md`
+(one table per section, without the `_Avoid_` lines, by `docs/glossary_page.py`). `docs/conf.py`'s
+`include_patterns` builds only those pages, so `docs/agents/` and any future agent record stay out of
+the site; the generated pages are gitignored. `tests/test_docs_generators.py` pins
 the generators' edge cases.
 
-After changing a docstring, a help string or the README, build it as CI does (a warning fails):
+After changing a docstring, a help string, the README or the glossary, build it as CI does (a warning fails):
 
 ```bash
 uv sync --extra full --group docs
 uv run --extra full --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+```
+
+To preview while editing, serve it with live reload on <http://127.0.0.1:8000>. Each build rewrites the
+generated pages, so they are ignored (paths relative to the repo root) or the server rebuilds forever:
+
+```bash
+uv run --extra full --group docs --with sphinx-autobuild sphinx-autobuild docs docs/_build/html \
+  --watch src --watch README.md --watch GLOSSARY.md \
+  --ignore docs/readme.md --ignore docs/glossary.md --ignore docs/reference/command.md \
+  --re-ignore __pycache__
 ```
 
 Fix a warning at its source (the docstring or help string), not in a page. The build also writes
