@@ -121,8 +121,18 @@ def remap_image(
     Args:
         image: Shape ``(..., nyi, nxi)``; leading axes are remapped independently.
         kernel: One of ``KERNELS`` (see the module docstring).
-        nxi, nyi, cellxi, cellyi, x0i, y0i: Input grid (pixels, cell sizes, centre offsets).
-        nxo, nyo, cellxo, cellyo, x0o, y0o: Output grid.
+        nxi: Number of pixels along x (the last axis) on the input grid.
+        nyi: Number of pixels along y on the input grid.
+        cellxi: Cell size along x on the input grid (any unit, shared by both grids).
+        cellyi: Cell size along y on the input grid.
+        x0i: Centre offset along x of the input grid, in the cell size's units.
+        y0i: Centre offset along y of the input grid.
+        nxo: Number of pixels along x on the output grid.
+        nyo: Number of pixels along y on the output grid.
+        cellxo: Cell size along x on the output grid, in the input grid's units.
+        cellyo: Cell size along y on the output grid.
+        x0o: Centre offset along x of the output grid.
+        y0o: Centre offset along y of the output grid.
 
     Returns:
         A float array of shape ``(..., nyo, nxo)``. Identical geometries return a copy.
@@ -188,11 +198,22 @@ def remap_coefficients(
 
     Args:
         coeffs: Shape ``(nstokes, npar, ncomps)``.
-        y_index, x_index: Component pixel locations on the input grid, shape ``(ncomps,)``.
+        y_index: Each component's row on the input grid, shape ``(ncomps,)``.
+        x_index: Each component's column on the input grid, shape ``(ncomps,)``.
         expr: The stored sympy parametrisation.
         params: Its coefficient names.
-        nxi, nyi, cellxi, cellyi, x0i, y0i: Input grid.
-        nxo, nyo, cellxo, cellyo, x0o, y0o: Output grid.
+        nxi: Number of pixels along x (the last axis) on the input grid.
+        nyi: Number of pixels along y on the input grid.
+        cellxi: Cell size along x on the input grid (any unit, shared by both grids).
+        cellyi: Cell size along y on the input grid.
+        x0i: Centre offset along x of the input grid, in the cell size's units.
+        y0i: Centre offset along y of the input grid.
+        nxo: Number of pixels along x on the output grid.
+        nyo: Number of pixels along y on the output grid.
+        cellxo: Cell size along x on the output grid, in the input grid's units.
+        cellyo: Cell size along y on the output grid.
+        x0o: Centre offset along x of the output grid.
+        y0o: Centre offset along y of the output grid.
 
     Returns:
         ``(coeffs_out, y_index_out, x_index_out)``. The output components are the output pixels
