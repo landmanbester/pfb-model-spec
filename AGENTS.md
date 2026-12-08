@@ -57,8 +57,6 @@ Before editing, read the rule file for the area you are working in:
 - **Deferred (not yet built):** the pfb-imaging `.dds` reading path (coupled to pfb-imaging's
   dataset format / daskms). See `.agents/rules/component-model.md`.
 
-The full design + plan live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
-
 ## Mandatory dev workflow
 
 ```bash
@@ -69,8 +67,7 @@ uv run --extra full pytest -v                           # run tests (the `full` 
 - **Keep the project `.venv` synced before committing**: the `generate-cabs` hook runs
   `uv run --no-sync hip-cargo …` from it — see `.agents/rules/testing-and-ci.md` → "Committing".
 - **Never change the container image tag** (`_container_image.py`, or the `image:` line in
-  `cabs/*.yml`). The maintainer sets it by hand. This overrides older plans under `docs/superpowers/`
-  that say otherwise — see `.agents/rules/architecture.md` §6.
+  `cabs/*.yml`). The maintainer sets it by hand — see `.agents/rules/architecture.md` §6.
 - **Commit messages must be [Conventional Commits](https://www.conventionalcommits.org/)**
   (enforced by a `commit-msg` hook).
 - **The docs are generated** from the README, the CLI help strings, the docstrings and `GLOSSARY.md`
@@ -97,7 +94,7 @@ src/pfb_model_spec/
 ├── utils/                 # spec.py (versions/upgrade) + modelspec.py (fit/render) + remap.py (flux-conserving regrid) + io.py (.mds write/re-render) + fits.py (portable FITS I/O)
 └── cabs/                  # AUTO-GENERATED Stimela YAMLs — never hand-edit
 tests/                     # synthetic, MS-free tests (+ _synth.py helpers)
-docs/                      # Sphinx generators + pages that arrange them; agent records (agents/, superpowers/) stay out of the site
+docs/                      # Sphinx generators + pages that arrange them; agent records (agents/) stay out of the site
 ```
 
 ## Agent skills
