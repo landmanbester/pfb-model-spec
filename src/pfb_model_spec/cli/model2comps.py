@@ -75,8 +75,8 @@ def model2comps(
         str,
         typer.Option(
             help="Can be used to specify a custom name for the image space data products. "
-            "This is useful for distinguishing runs with different imaging paramaters. "
-            "For example, different image sizes of robustness factors.",
+            "This is useful for distinguishing runs with different imaging parameters. "
+            "For example, different image sizes or robustness factors.",
             rich_help_panel="Naming",
         ),
     ] = "main",
@@ -118,7 +118,7 @@ def model2comps(
     product: Annotated[
         str,
         typer.Option(
-            help="String specifying which Stokes products to produce. Outputs are always be alphabetically ordered.",
+            help="String specifying which Stokes products to produce. Outputs are always alphabetically ordered.",
             rich_help_panel="Data Selection",
         ),
     ] = "I",

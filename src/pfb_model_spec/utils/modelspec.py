@@ -1,3 +1,13 @@
+"""Fit image cubes into component models and render component models back to images.
+
+A component model stores, for each Stokes plane and each component (a pixel that is non-zero in any
+plane), the coefficients of a parametrisation in time ``t`` and frequency ``f``. :func:`fit_image_cube`
+builds one from a ``(ntime, nband, nstokes, ny, nx)`` cube; :func:`eval_coeffs_to_cube` renders it back
+at any times and frequencies, :func:`eval_coeffs_to_slice` renders one time and frequency onto any
+rectilinear grid, and :func:`model_from_mds` renders a stored `.mds`. Images are ``(..., ny, nx)``, the
+FITS/astropy order. :func:`pfb_model_spec.utils.io.model_to_ds` fits a cube and writes the `.mds`.
+"""
+
 import warnings
 from collections.abc import Callable
 
@@ -318,7 +328,26 @@ def _model_functions(expr: str, paramf: list[str], texpr: str, fexpr: str) -> tu
 
 
 def eval_coeffs_to_cube(time, freq, nx, ny, coeffs, y_index, x_index, expr, paramf, texpr, fexpr):
-    """Render ``(nstokes, npar, ncomps)`` coefficients to a ``(ntime, nfreq, nstokes, ny, nx)`` cube."""
+    """Render ``(nstokes, npar, ncomps)`` coefficients to a ``(ntime, nfreq, nstokes, ny, nx)`` cube.
+
+    Args:
+        time: Times to render at, shape ``(ntime,)``, in the units the model was fitted with.
+        freq: Frequencies to render at, shape ``(nfreq,)``, in the units the model was fitted with
+            (Hz for a `.mds`).
+        nx: Number of pixels along x (columns) on the model's grid.
+        ny: Number of pixels along y (rows) on the model's grid.
+        coeffs: Coefficients, shape ``(nstokes, npar, ncomps)``.
+        y_index: Each component's row on the model's grid, shape ``(ncomps,)``.
+        x_index: Each component's column on the model's grid, shape ``(ncomps,)``.
+        expr: The parametrisation, a sympy expression string in ``t``, ``f`` and the ``paramf``
+            symbols (``fit_image_cube``'s ``expr``).
+        paramf: Names of the coefficient symbols in ``expr``, one per ``npar``.
+        texpr: Sympy expression string in ``t`` that maps raw time onto the fit domain.
+        fexpr: Sympy expression string in ``f`` that maps raw frequency onto the fit domain.
+
+    Returns:
+        The rendered cube, shape ``(ntime, nfreq, nstokes, ny, nx)``, zero away from the components.
+    """
     modelf, tfunc, ffunc = _model_functions(expr, paramf, texpr, fexpr)
     nstokes = coeffs.shape[0]
     image = np.zeros((time.size, freq.size, nstokes, ny, nx), dtype=float)
@@ -361,6 +390,38 @@ def eval_coeffs_to_slice(
     ``"box"`` or ``"tent"``). Returns ``(nstokes, nyo, nxo)``. The geometry is keyword-only so
     that a call written against the old x-major positional signature fails loudly instead of
     swapping axes.
+
+    Args:
+        time: The time to render at, in the units the model was fitted with.
+        freq: The frequency to render at, in the units the model was fitted with (Hz for a `.mds`).
+        coeffs: Coefficients, shape ``(nstokes, npar, ncomps)``.
+        y_index: Each component's row on the model's grid, shape ``(ncomps,)``.
+        x_index: Each component's column on the model's grid, shape ``(ncomps,)``.
+        expr: The parametrisation, a sympy expression string in ``t``, ``f`` and the ``paramf``
+            symbols.
+        paramf: Names of the coefficient symbols in ``expr``, one per ``npar``.
+        texpr: Sympy expression string in ``t`` that maps raw time onto the fit domain.
+        fexpr: Sympy expression string in ``f`` that maps raw frequency onto the fit domain.
+        nxi: Number of pixels along x on the model's grid.
+        nyi: Number of pixels along y on the model's grid.
+        cellxi: Cell size along x on the model's grid (radians for a `.mds`).
+        cellyi: Cell size along y on the model's grid.
+        x0i: Centre offset along x of the model's grid, in the cell size's units (see
+            :mod:`pfb_model_spec.utils.remap` for the pixel layout).
+        y0i: Centre offset along y of the model's grid.
+        nxo: Number of pixels along x on the output grid.
+        nyo: Number of pixels along y on the output grid.
+        cellxo: Cell size along x on the output grid, in the model grid's units.
+        cellyo: Cell size along y on the output grid.
+        x0o: Centre offset along x of the output grid.
+        y0o: Centre offset along y of the output grid.
+        kernel: The remap kernel, ``"box"`` or ``"tent"``.
+
+    Returns:
+        The rendered image, shape ``(nstokes, nyo, nxo)``.
+
+    Raises:
+        ValueError: From the remap, on an unknown ``kernel`` or an invalid grid.
     """
     modelf, tfunc, ffunc = _model_functions(expr, paramf, texpr, fexpr)
     tval, fval = tfunc(time), ffunc(freq)
@@ -386,7 +447,19 @@ def eval_coeffs_to_slice(
 
 
 def model_from_mds(mds_name, freqs=None):
-    """Render a `.mds` at any known spec at its own resolution: ``(ntime, nfreq, nstokes, ny, nx)``."""
+    """Render a `.mds` at any known spec at its own resolution: ``(ntime, nfreq, nstokes, ny, nx)``.
+
+    Args:
+        mds_name: The `.mds` store's local path or remote URI; older specs are upgraded on read.
+        freqs: Frequencies in Hz to render at, a scalar or a sequence; defaults to the store's own
+            ``freqs``.
+
+    Returns:
+        The rendered cube at the store's times, shape ``(ntime, nfreq, nstokes, ny, nx)``.
+
+    Raises:
+        ValueError: If the store's spec is unknown or newer than this package understands.
+    """
     mds = open_mds(mds_name)
     if freqs is None:
         freqs = mds.freqs.values

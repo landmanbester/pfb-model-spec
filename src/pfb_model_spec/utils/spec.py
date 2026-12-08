@@ -24,7 +24,14 @@ _STOKES = ("I", "Q", "U", "V")
 
 
 def spec_of(ds: xr.Dataset) -> str:
-    """Return the spec a `.mds` dataset declares; a missing attr means ``"genesis"``."""
+    """Return the spec a `.mds` dataset declares; a missing attr means ``"genesis"``.
+
+    Args:
+        ds: An opened `.mds` dataset.
+
+    Returns:
+        The value of its ``spec`` attr, or ``"genesis"`` for a store written before specs had versions.
+    """
     return str(ds.attrs.get("spec", LEGACY_SPEC))
 
 
@@ -158,5 +165,16 @@ def upgrade(ds: xr.Dataset) -> xr.Dataset:
 
 
 def open_mds(path: str | os.PathLike) -> xr.Dataset:
-    """Open a `.mds` zarr store (local path or remote URI) and upgrade it to ``SPEC_VERSION``."""
+    """Open a `.mds` zarr store (local path or remote URI) and upgrade it to ``SPEC_VERSION``.
+
+    Args:
+        path: The store's local path or remote URI (``s3://``, ``gs://``, ...).
+
+    Returns:
+        The dataset at ``SPEC_VERSION``, without dask chunks: variables load as NumPy arrays when read.
+
+    Raises:
+        ValueError: If the store's spec is newer than this package understands, unknown, or cannot
+            be upgraded (see :func:`upgrade`).
+    """
     return upgrade(xr.open_zarr(str(path), chunks=None))
