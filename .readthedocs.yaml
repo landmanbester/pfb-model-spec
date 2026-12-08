@@ -10,14 +10,16 @@ build:
       - asdf plugin add uv
       - asdf install uv latest
       - asdf global uv latest
+    # UV_PYTHON pins both uv commands to tools.python (and CI's Docs job): otherwise uv follows
+    # .python-version (3.11), and uv sync would rebuild a 3.12 environment for 3.11.
     create_environment:
-      - uv venv "${READTHEDOCS_VIRTUALENV_PATH}"
+      - UV_PYTHON=3.12 uv venv "${READTHEDOCS_VIRTUALENV_PATH}"
     install:
       # The API reference imports utils/ and core/, which need the `full` extra (wheels everywhere).
       # Keep these flags equal to the Docs job in .github/workflows/ci.yml.
       - >-
-        UV_PROJECT_ENVIRONMENT="${READTHEDOCS_VIRTUALENV_PATH}" uv sync --frozen --no-default-groups --group docs
-        --extra full
+        UV_PYTHON=3.12 UV_PROJECT_ENVIRONMENT="${READTHEDOCS_VIRTUALENV_PATH}" uv sync --frozen --no-default-groups
+        --group docs --extra full
 
 sphinx:
   configuration: docs/conf.py
