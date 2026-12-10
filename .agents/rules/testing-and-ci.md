@@ -102,6 +102,12 @@ Dependabot has no Docker security updates. Review requests come from `CODEOWNERS
 deprecated Dependabot `reviewers` key. Version bumps are done by hand: GitHub Actions when
 deprecation warnings show up in the workflow logs.
 
+A security update runs `uv lock --upgrade-package <pkg>==<fixed>`, which pins that version for
+every Python in the lock, 3.10 included. When the fix needs 3.11 (filelock 4.3.0), any 3.10
+resolution that still needs the package makes the job fail on every run. So a dev tool that 3.10
+CI doesn't use carries `python_version >= '3.11'`, as `pre-commit` does: the 3.10 Code Quality
+job runs only ruff.
+
 The ruff pre-commit hooks are `local` hooks running `uv run --no-sync ruff`, so they use the ruff
 in `uv.lock`; don't switch back to `astral-sh/ruff-pre-commit`, whose `rev` drifts from the lock.
 
