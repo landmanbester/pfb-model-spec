@@ -9,6 +9,10 @@ All notable changes to pfb-model-spec are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n
 """
+# A squash merge ends its subject with " (#N)", N being the PR the template links
+# from commit.remote.pr_number, so only that exact suffix is dropped. Any other
+# "(#N)" is kept: in a merge-commit repo it is an issue the author referenced, and
+# with no PR data (--offline, or GitHub's rate limit) it is the only reference.
 body = """
 {%- macro remote_url() -%}
   https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
@@ -23,7 +27,9 @@ body = """
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags | trim }}
     {% for commit in commits %}
-        - {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }}\
+        {% set subject = commit.message | split(pat="\n") | first | trim -%}
+        {% if commit.remote.pr_number %}{% set subject = subject | trim_end_matches(pat=" (#" ~ commit.remote.pr_number ~ ")") %}{% endif -%}
+        - {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ subject | upper_first }}\
           {% if commit.remote.pr_number %} ([#{{ commit.remote.pr_number }}]({{ self::remote_url() }}/pull/{{ commit.remote.pr_number }})){% endif %}\
     {% endfor %}
 {% endfor %}
@@ -58,11 +64,7 @@ split_commits = false
 # message, which for a squash merge can run to hundreds of lines; the body template
 # renders only the first line. The body is not stripped here, because git-cliff
 # parses after preprocessing and a `BREAKING CHANGE:` footer must survive.
-commit_preprocessors = [
-    # GitHub appends "(#N)" to squash-merge subjects; the body template already
-    # links the PR, so drop the bare reference to avoid doubling it.
-    { pattern = "(?m) \\(#[0-9]+\\)$", replace = "" },
-]
+commit_preprocessors = []
 commit_parsers = [
     { message = "^feat", group = "Added" },
     { message = "^fix", group = "Fixed" },
