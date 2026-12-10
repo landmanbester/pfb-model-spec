@@ -5,7 +5,65 @@ All notable changes to pfb-model-spec are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-10
+
+### Added
+
+- **spec**: Infer a pfb-imaging writer's default weighting on upgrade
+- **io**: Assume pfb-imaging's legacy weighting defaults
+- **io**: Record the imaging weighting in the .mds (spec 0.2)
+
+### CI
+
+- Limit Dependabot to security updates, run the locked ruff in pre-commit
+
+### Dependencies
+
+- Keep pre-commit off Python 3.10 so filelock can be patched
+- Require hip-cargo 0.5.0
+- Bump the python-security group across 1 directory with 3 updates
+- Bump the python-security group across 1 directory with 3 updates
+- Bump astral-sh/uv
+
+### Documentation
+
+- Separate the phase centre from the pointing centre
+- Build on Python 3.12 on Read the Docs, as CI does
+- Describe the fit methods and degridding in the README
+- Document modelspec's renderers and give each remap argument its own entry
+- Allow documentation-only changes to the canonical spec library
+- Drop references to the purged docs/superpowers folder
+- Add a glossary and publish it as the docs glossary page
+- Purge docs/superpowers folder
+- Record the generated-docs convention for agents
+- Rewrite the README as the docs home page
+- Fill docstring gaps and fix help-string typos the site shows
+- Generate the reference docs with Sphinx on Read the Docs
+
+### Fixed
+
+- **docs**: Keep multi-paragraph descriptions out of nested paragraphs
+- **io**: Require a real-number robustness
+
+### Miscellaneous
+
+- Group build commits in the changelog
+- Keep issue references in the changelog
+- Trigger the first Read the Docs pull request preview
+- Ignore per-developer agent setup and route agents to rules
+- Make AGENTS.md the canonical agent guide
+
+### Testing
+
+- Pin the field tables with a small Sphinx build
+
+
 ## [0.1.1rc1] - 2026-11-30
+
+### Build
+
+- **docker**: Install from uv.lock with --locked, deps layer first
+- **docker**: Install the image from uv.lock
 
 ### CI
 
@@ -50,11 +108,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **hooks**: Run the locked hip-cargo and each hook once per commit
 - Reduce cabs/__init__.py to a docstring
 
-### Other
-
-- **docker**: Install from uv.lock with --locked, deps layer first
-- **docker**: Install the image from uv.lock
-
 ### Testing
 
 - Fail the core-signature check on a stale core import
@@ -67,15 +120,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **degrid**: Multi-region degrid with per-row beam terms
+- **degrid**: Multi-region degrid with per-row beam terms (#27)
 - **degrid**: Separable bilinear interpolation of a coarse Mueller block
-- **degrid**: Region crop helpers move here from pfb-imaging
+- **degrid**: Region crop helpers move here from pfb-imaging (#27)
 - **degrid**: Pixel_lm, the sky coordinates of a model grid
-- Band-average-preserving box/tent frequency fits, tent by default
-- Fake-nodes basis so the model can be rendered between band centres
+- Band-average-preserving box/tent frequency fits, tent by default (#29)
+- Fake-nodes basis so the model can be rendered between band centres (#29)
 - Remap coefficients of linear parametrisations onto a new grid
 - Minmod-limited tent kernel for the flux-conserving remap
-- Flux-conserving box remap between rectilinear grids
+- Flux-conserving box remap between rectilinear grids (#23)
 - Optional sampling fields and flux_scale in .mds spec 0.1
 - Add pfbspec convert to upgrade .mds datasets to the current spec
 - Add pfbspec convert to upgrade .mds datasets to the current spec
@@ -108,9 +161,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The degrid API has more than five functions now
 - The multi-region beam API
 - Bring agent docs up to date with the flux-conserving remap
-- Implementation plan for flux-conserving remap
+- Implementation plan for flux-conserving remap (#23)
 - Rename remap kernel to tent, note pfb-imaging coarsening guard
-- Design for flux-conserving spatial remapping
+- Design for flux-conserving spatial remapping (#23)
 - Document spec versioning, convert, and the 0.1 schema
 - Implementation plan for spec versioning, convert and spec 0.1
 - Design for .mds spec versioning, convert command and spec 0.1
@@ -119,8 +172,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** **degrid**: Require stokes_out when beam_terms are given
 - **degrid**: Per-plane beam degrid, complex Mueller in the singular wrapper
-- Anchor each tent piece at its band's freq, not the edge midpoint
-- Conserve flux when rendering a model onto a different grid
+- Anchor each tent piece at its band's freq, not the edge midpoint (#29)
+- Conserve flux when rendering a model onto a different grid (#23)
 - Refuse nested convert stores, fit zero-weight single samples, upgrade once in degrid wrapper
 - Remote filesystems in full extra, clear genesis upgrade errors, model_to_ds shape checks, rollout notes
 
@@ -169,6 +222,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **model2comps**: Portable WSClean FITS -> .mds converter
 - Keep models (X, Y) until spec if formally updated
 
+### Build
+
+- Update hip-cargo dep
+
 ### CI
 
 - Bump actions/setup-python from 6 to 7 in the github-actions group
@@ -195,10 +252,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merge in main
 - Move modelspec into utils sub-module
 - Update container tag
-
-### Other
-
-- Update hip-cargo dep
 
 
 ## [0.0.1] - 2026-06-02
@@ -241,6 +294,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tidy synthetic modelspec test bounds and comments
 
 
+[0.2.0]: https://github.com/landmanbester/pfb-model-spec/compare/v0.1.1rc1...v0.2.0
 [0.1.1rc1]: https://github.com/landmanbester/pfb-model-spec/compare/v0.1.0...v0.1.1rc1
 [0.1.0]: https://github.com/landmanbester/pfb-model-spec/compare/v0.0.3...v0.1.0
 [0.0.3]: https://github.com/landmanbester/pfb-model-spec/compare/v0.0.2...v0.0.3
