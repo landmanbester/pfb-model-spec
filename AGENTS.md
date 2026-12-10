@@ -51,9 +51,9 @@ Before editing, read the rule file for the area you are working in:
   `weight_density` attrs (#57). Older `.mds` stores upgrade on read; a schema change needs a
   breaking version bump plus a registry step. See `.agents/rules/component-model.md` → "Spec versions".
   Spec 0.2 is unreleased, so the next release must be 0.2.0, not a 0.1.x patch.
-- **hip-cargo 0.5.0 pre-release chain (#52):** both hip-cargo floors are `>=0.5.0rc2` (from
-  PyPI), shipped as pfb-model-spec 0.1.1rc1. For the next release (0.2.0, see above), raise them
-  to `>=0.5.0` once hip-cargo 0.5.0 is out. Every `full` requirement carries `python_version >= '3.11'`.
+- **hip-cargo 0.5.0 (#52):** both hip-cargo floors are `>=0.5.0` (from PyPI), and `cli/`,
+  `cabs/` and the scaffold files (workflows, Dependabot, Dockerfile, pre-commit, `cliff.toml`)
+  match what 0.5.0 generates. Every `full` requirement carries `python_version >= '3.11'`.
 - **Deferred (not yet built):** the pfb-imaging `.dds` reading path (coupled to pfb-imaging's
   dataset format / daskms). See `.agents/rules/component-model.md`.
 
