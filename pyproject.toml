@@ -96,11 +96,15 @@ markers = [
 ]
 
 [dependency-groups]
+# pre-commit is 3.11+ only: it pulls filelock (via virtualenv), whose security
+# fixes need Python 3.11, and Dependabot pins the fixed version on every Python
+# in the lock, so a 3.10 resolution that needs filelock fails every security run.
+# The 3.10 Code Quality job only runs ruff.
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.9.0",
     "tbump>=6.11.0",
-    "pre-commit>=4.0.0",
+    "pre-commit>=4.0.0; python_version >= '3.11'",
 ]
 docs = [
     "furo>=2025.7",
