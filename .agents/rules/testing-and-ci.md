@@ -106,7 +106,11 @@ A security update runs `uv lock --upgrade-package <pkg>==<fixed>`, which pins th
 every Python in the lock, 3.10 included. When the fix needs 3.11 (filelock 4.3.0), any 3.10
 resolution that still needs the package makes the job fail on every run. So a dev tool that 3.10
 CI doesn't use carries `python_version >= '3.11'`, as `pre-commit` does: the 3.10 Code Quality
-job runs only ruff.
+job runs only ruff. The `docs` group carries `python_full_version >= '3.11.5'` for the same
+reason (soupsieve 4, via furo → beautifulsoup4, needs 3.11.5). The docs need the `full` extra, so
+they never build on 3.10. Without the marker, uv satisfies a pinned soupsieve on old Pythons by
+dropping beautifulsoup4 to a 2018 release (#64). Give a new group the marker when one of its
+packages' fixes needs a newer Python.
 
 The ruff pre-commit hooks are `local` hooks running `uv run --no-sync ruff`, so they use the ruff
 in `uv.lock`; don't switch back to `astral-sh/ruff-pre-commit`, whose `rev` drifts from the lock.
