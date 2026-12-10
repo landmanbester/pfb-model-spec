@@ -77,6 +77,7 @@ commit_parsers = [
     { message = "^chore: update cab definitions", skip = true },
     { message = "^chore", group = "Miscellaneous" },
     { message = "^ci", group = "CI" },
+    { message = "^build", group = "Build" },
     { message = "^style", skip = true },
     { message = "^test", group = "Testing" },
     { message = "^manually revert", group = "Fixed" },
