@@ -106,11 +106,15 @@ dev = [
     "tbump>=6.11.0",
     "pre-commit>=4.0.0; python_version >= '3.11'",
 ]
+# The docs tooling is 3.11.5+ for the same reason: furo pulls soupsieve (via
+# beautifulsoup4), whose security fixes (4.0+) need Python 3.11.5. The docs need
+# the `full` extra, so they never build on 3.10 anyway; CI and Read the Docs build
+# them on 3.12, and the 3.11 test job gets a current 3.11.
 docs = [
-    "furo>=2025.7",
-    "myst-parser>=4.0",
-    "sphinx>=8.1",
-    "sphinx-llms-txt>=0.7",
+    "furo>=2025.7; python_full_version >= '3.11.5'",
+    "myst-parser>=4.0; python_full_version >= '3.11.5'",
+    "sphinx>=8.1; python_full_version >= '3.11.5'",
+    "sphinx-llms-txt>=0.7; python_full_version >= '3.11.5'",
 ]
 test = [
     "pytest>=8.0.0",
