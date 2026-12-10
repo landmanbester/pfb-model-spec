@@ -148,15 +148,17 @@ distribution and the MS write belong to the calling application (pfb-imaging's
 - `interp_mueller(mueller, l_axis, m_axis, l, m)` — separable bilinear interpolation of a coarse
   Mueller block onto the pixel axes (no full-resolution mesh); points outside the coarse axes are 0.
 - `crop_bbox(mask)` → `RegionMask(mask, i0, j0)` and `crop_phase_centre(…)` — region cropping and
-  the shifted phase centre. They live here since #27 (moved from ratt-ru/pfb-imaging#331).
+  the crop's image-centre offset (the phase centre itself never moves). They live here since #27 (moved from ratt-ru/pfb-imaging#331).
 - `BeamTerm(mueller, l_axis, m_axis, rows=None, conj_rows=None)` — one bare primary beam
   `(nso, nsi, nmb, nlb)`, real or complex, plus the rows it owns. `conj_rows` (a subset of
   `rows`) take `conj(mueller)`, for baseline orderings reversed relative to the beam's. The
-  caller builds the beam; this package never depends on a beam library.
+  caller builds the beam; this package never depends on a beam library. `l_axis`/`m_axis` are
+  measured from the model's phase centre (`ra`/`dec`), as `pixel_lm`'s are; the beam is centred on
+  the pointing centre, which may differ (meerkat-beams 0.4 `partition_mueller(phase_centre=…)`, #46).
 - `model_to_apparent_vis_for_regions(…, region_masks, beam_terms, stokes_out, divide_by_n=False)`
   → one `(nrow, nchan, ncorr)` array per region; the only fused per-chunk wrapper (the
   single-region `model_to_apparent_vis_for_region` was folded into it). Renders the model once,
-  crops each region to its bounding box with a shifted phase centre, and applies each `BeamTerm`
+  crops each region to its bounding box with a shifted image centre, and applies each `BeamTerm`
   on its rows. With beams, `stokes_out` is required: it names the Mueller's output planes (a
   same-sized output in another order would otherwise be mislabelled silently). A complex beam is degridded as Re + i·Im, one output plane
   at a time. Rows covered by no term predict zero; an empty `beam_terms` is refused. Each term is

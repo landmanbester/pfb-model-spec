@@ -129,9 +129,17 @@ Turning a rendered model into visibilities for one chunk of data, optionally thr
 _Avoid_: predict (for this package's step), forward model
 
 **Region**:
-A masked part of a model that is degridded on its own, around a shifted phase centre.
+A masked part of a model that is degridded on its own, on a grid cropped to its bounding box.
 _Avoid_: facet, tile
 
 **Beam term**:
 One primary beam, as a Mueller matrix over the sky, together with the rows of data it applies to.
 _Avoid_: beam model, Jones term
+
+**Phase centre**:
+The tangent point of a model grid, from which its `l` and `m` are measured: the model's right ascension and declination. It may differ from the pointing centre.
+_Avoid_: field centre, image centre
+
+**Pointing centre**:
+The sky direction the dishes track. A primary beam is centred on it.
+_Avoid_: field centre, beam centre

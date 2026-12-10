@@ -1,6 +1,6 @@
 """Component-model I/O: fit a model cube, write it to a `.mds`, and re-render it.
 
-Geometry conventions (flips, phase-centre offsets) are a pfb-imaging/gridder concern
+Geometry conventions (flips, image-centre offsets) are a pfb-imaging/gridder concern
 (`wgridder_conventions`) and are deliberately taken as arguments here rather than
 computed, so this module has no dependency on pfb-imaging.
 
@@ -128,8 +128,8 @@ def build_mds_dataset(
         cell_rad: Pixel size in radians (assumed square).
         nx: Number of pixels along x.
         ny: Number of pixels along y.
-        x0: Phase-centre x offset (`wgridder_conventions`).
-        y0: Phase-centre y offset (`wgridder_conventions`).
+        x0: The image centre's x offset from the phase centre (`wgridder_conventions`).
+        y0: The image centre's y offset from the phase centre (`wgridder_conventions`).
         flip_u: U-axis flip convention.
         flip_v: V-axis flip convention.
         flip_w: W-axis flip convention.
@@ -266,8 +266,8 @@ def model_to_ds(
         cell_rad: Pixel size in radians (assumed square).
         nx: Number of pixels along x.
         ny: Number of pixels along y.
-        x0: Phase-centre x offset (`wgridder_conventions`).
-        y0: Phase-centre y offset (`wgridder_conventions`).
+        x0: The image centre's x offset from the phase centre (`wgridder_conventions`).
+        y0: The image centre's y offset from the phase centre (`wgridder_conventions`).
         flip_u: U-axis flip convention.
         flip_v: V-axis flip convention.
         flip_w: W-axis flip convention.
