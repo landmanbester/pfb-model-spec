@@ -113,8 +113,10 @@ def degrid_stokes(
         stokes_image: Model image per Stokes plane, shape ``(nstokes, ny, nx)``
             (see the module docstring).
         cell_rad: Pixel size in radians (square pixels).
-        x0: Phase-centre x offset from ``wgridder_conventions``.
-        y0: Phase-centre y offset from ``wgridder_conventions``.
+        x0: The image centre's x offset from the phase centre, from ``wgridder_conventions``.
+            This is the gridder's x, which runs opposite to l: the image centre
+            sits at ``l = -x0`` (see :func:`pixel_lm`).
+        y0: The image centre's y offset from the phase centre, likewise at ``m = -y0``.
         flip_u: U-axis flip convention.
         flip_v: V-axis flip convention.
         flip_w: W-axis flip convention.
@@ -447,8 +449,8 @@ def render_model_region(
         nx: Output pixels along x. Defaults to the model's ``npix_x``.
         ny: Output pixels along y. Defaults to the model's ``npix_y``.
         cell_rad: Output pixel size in radians. Defaults to the model's.
-        x0: Output phase-centre x offset. Defaults to the model's ``center_x``.
-        y0: Output phase-centre y offset. Defaults to the model's ``center_y``.
+        x0: The output image centre's x offset from the phase centre. Defaults to the model's ``center_x``.
+        y0: The output image centre's y offset from the phase centre. Defaults to the model's ``center_y``.
         kernel: Remap kernel for a different output grid: ``"box"``
             (piecewise-constant) or ``"tent"`` (minmod-limited piecewise-linear,
             smoother when refining extended emission).
@@ -556,10 +558,17 @@ class BeamTerm(NamedTuple):
     and imaginary parts separately. Pixels outside ``(l_axis, m_axis)`` see a
     zero beam, so the axes must cover every region the term is applied to.
 
+    The axes are measured from the model's phase centre (its ``ra``/``dec``),
+    like :func:`pixel_lm`'s, while the beam itself is centred on the pointing
+    centre, which may differ. The caller evaluates the beam at the pointing
+    centre and expresses it on the model's axes. meerkat-beams 0.4 does both in
+    ``partition_mueller(pointing_centre=..., phase_centre=...)``, which takes
+    its ``l``/``m`` in degrees.
+
     Attributes:
         mueller: ``(nso, nsi, nmb, nlb)``, real or complex, bare primary beam.
-        l_axis: ``(nlb,)`` ascending, radians.
-        m_axis: ``(nmb,)`` ascending, radians.
+        l_axis: ``(nlb,)`` ascending, radians, from the model's phase centre.
+        m_axis: ``(nmb,)`` ascending, radians, from the model's phase centre.
         rows: ``(nrow,)`` bool, the rows this term predicts; ``None`` means all.
         conj_rows: ``(nrow,)`` bool, a subset of ``rows`` taking the conjugate.
     """
@@ -640,7 +649,7 @@ def model_to_apparent_vis_for_regions(
     :func:`interp_mueller`, :func:`degrid_stokes` and :func:`stokes_vis_to_corr`,
     which stay separately callable for consumers that need only part of the
     chain. The model is rendered once per chunk,
-    each region is degridded on its cropped bounding box with a shifted phase
+    each region is degridded on its cropped bounding box with a shifted image
     centre, and each :class:`BeamTerm` attenuates the region on the rows it
     owns. Rows covered by no term predict zero, so a caller that splits rows
     between beams must cover all of them. ``divide_by_n`` passes straight

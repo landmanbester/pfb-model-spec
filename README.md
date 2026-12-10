@@ -56,7 +56,7 @@ application, such as pfb-imaging's `degrid-msv4`.
 | `interp_mueller`, `apply_mueller` | Attenuate the image by a primary beam, given as a Mueller matrix on a coarse grid of direction cosines (`pixel_lm` gives the pixels'). |
 | `degrid_stokes` | Degrid each Stokes plane to visibilities. |
 | `stokes_vis_to_corr` | Convert Stokes visibilities to the data's correlations. |
-| `model_to_apparent_vis_for_regions` | All of the above in one call, for one or more regions of the model (`crop_bbox`), each degridded around its own phase centre, with a beam per group of rows (`BeamTerm`). |
+| `model_to_apparent_vis_for_regions` | All of the above in one call, for one or more regions of the model (`crop_bbox`), each degridded on a grid cropped to its bounding box, with a beam per group of rows (`BeamTerm`). |
 
 ## Python library
 
